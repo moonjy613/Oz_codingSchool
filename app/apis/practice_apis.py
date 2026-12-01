@@ -1,3 +1,10 @@
+from fastapi import APIRouter, HTTPException
+
+router = APIRouter(
+    prefix="/practice_api",
+    tags=["Practice API"]
+)
+
 # app/apis/practice_apis.py
 user_list = [
 	{
@@ -22,3 +29,38 @@ user_list = [
 		"password": "lwsPAssword12@"
 	}
 ]
+
+# 개별 회원 조회 API
+@router.get("/users/{user_id}", summary="개별 회원 조회 API")
+def get_user_handler(user_id: int):
+    for user in user_list:
+        if user["id"] == user_id:
+            return {
+                "id": user["id"],
+                "name": user["name"],
+                "age": user["age"],
+                "email": user["email"]
+            }
+
+    raise HTTPException(
+        status_code=404,
+        detail="회원을 찾을 수 없습니다."
+    )
+
+
+# 개별 회원 삭제 API
+@router.delete("/users/{user_id}", summary="개별 회원 삭제 API")
+def delete_user_handler(user_id: int):
+
+    for user in user_list:
+        if user["id"] == user_id:
+            user_list.remove(user)
+
+            return {
+                "message": "회원이 삭제되었습니다."
+            }
+
+    raise HTTPException(
+        status_code=404,
+        detail="회원을 찾을 수 없습니다."
+    )
