@@ -5,7 +5,12 @@ from fastapi import FastAPI
 from starlette.staticfiles import StaticFiles
 from starlette.responses import FileResponse
 
+from app.apis.practice_apis import router as practice_router
+
 app = FastAPI()
+
+# 연습용 API 라우터 연결 (아래 catch_all 보다 먼저 등록해야 동작해요)
+app.include_router(practice_router)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
