@@ -22,7 +22,7 @@ class MedicalRecord(Base):
     autoincrement=True
 )
     patient_id: Mapped[int] = mapped_column(
-    BigInteger,
+    BigInteger().with_variant(Integer, "sqlite"),
     ForeignKey("patients.id"),
     nullable=False
 )

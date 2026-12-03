@@ -26,9 +26,9 @@ class XrayImage(Base):
 
     # Foreign Key - 진료 기록
     record_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("medical_records.id"),
-        nullable=False
+    BigInteger().with_variant(Integer, "sqlite"),
+    ForeignKey("medical_records.id"),
+    nullable=False
     )
 
     # Foreign Key - 이미지 업로더
