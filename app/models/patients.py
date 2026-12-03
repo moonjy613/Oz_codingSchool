@@ -2,7 +2,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import Integer, String, SmallInteger, DateTime, Enum
+from sqlalchemy import BigInteger, Integer, String, SmallInteger, DateTime, Enum
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -16,7 +16,7 @@ class Gender(str, enum.Enum):
 class Patient(Base):
     __tablename__ = "patients"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"),primary_key=True,autoincrement=True)
     name: Mapped[str] = mapped_column(String(30), nullable=False)
     age: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     gender: Mapped[Gender | None] = mapped_column(Enum(Gender), nullable=True)
