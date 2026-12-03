@@ -26,10 +26,3 @@ DBeaver에서 실제 MySQL의 `ai_health` 스키마를 열어 업무 테이블 5
 
 ![DBeaver에서 확인한 ai_health 데이터베이스 ERD](./day04_erd.png)
 
-## 병합 및 확인 상태
-
-| 항목 | 상태 |
-| --- | --- |
-| `day04` 브랜치 병합 | 확인 |
-| 설계 원본 ERD와 적용된 DB의 전체 컬럼 및 제약조건 대조 | 미확인 |
-| `main`/`develop` 최종 병합 | 미확인 |
