@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.users import Role, User
+from app.models.users import Department, Role, User
 from app.schemas.users import UserCreate, UserUpdate
 from app.repositories import users as user_repository
 from app.core.security import hash_password
@@ -169,3 +169,35 @@ async def delete_user(db: AsyncSession, user_id: int) -> None:
     except SQLAlchemyError:
         await db.rollback()  # 조회·변경 중 DB 오류가 나면 되돌린다
         raise                # 오류는 그대로 올려 보낸다 (500)
+
+
+# 회원 목록 조회 Service
+async def get_users(
+    db: AsyncSession,
+    keyword: str | None = None,
+    department: Department | None = None
+) -> list[User]:
+
+    return await user_repository.get_users(
+        db,
+        keyword,
+        department
+    )
+
+
+# 개별 회원 조회 Service
+async def get_user(
+    db: AsyncSession,
+    user_id: int
+) -> User:
+
+    user = await user_repository.get_user_by_id(
+        db,
+        user_id
+    )
+
+    # 회원이 없거나 비활성 상태이면 조회 불가
+    if user is None or not user.is_active:
+        raise UserNotFoundError()
+
+    return user
