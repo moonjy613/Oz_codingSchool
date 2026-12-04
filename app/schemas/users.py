@@ -1,16 +1,27 @@
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     EmailStr,
     Field,
-    field_validator,
     model_validator,
 )
 
 
 from app.models.users import Gender, Department, Role
+
+
+def password_not_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("비밀번호는 공백만으로 이루어질 수 없습니다.")
+    return value
+
+
+Password = Annotated[str, Field(min_length=8, max_length=128), AfterValidator(password_not_blank)]
+PhoneNumber = Annotated[str, Field(max_length=20, pattern=r"^[0-9-]+$")]
 
 
 # 공통 회원 정보 응답 Schema
@@ -38,13 +49,9 @@ class UserUpdate(BaseModel):
         default=None, min_length=1, max_length=20
     )
 
-    phone_number: str | None = Field(
-        default=None, min_length=1, max_length=20
-    )
+    phone_number: PhoneNumber | None = None
 
-    password: str | None = Field(
-        default=None, min_length=8, max_length=128
-    )
+    password: Password | None = None
 
     gender: Gender | None = None
 
@@ -71,15 +78,8 @@ class UserCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: EmailStr = Field(max_length=255)
-    password: str = Field(min_length=8, max_length=128)
+    password: Password
     name: str = Field(min_length=1, max_length=20)
-    phone_number: str = Field(max_length=20, pattern=r"^[0-9-]+$")
+    phone_number: PhoneNumber
     gender: Gender
     department: Department
-
-    @field_validator("password")
-    @classmethod
-    def password_not_blank(cls, value: str) -> str:
-        if value.strip() == "":
-            raise ValueError("비밀번호는 공백만으로 이루어질 수 없습니다.")
-        return value

@@ -24,7 +24,7 @@ async def update_user(
         # 1. 기존 회원 조회
         user = await db.get(User, user_id)
 
-        if user is None:
+        if user is None or not user.is_active:
             raise UserNotFoundError()
 
         # 2. 실제 입력된 수정 항목만 추출
