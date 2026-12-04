@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.databases import async_get_db
-from app.schemas.users import UserUpdate, UserResponse
+from app.schemas.users import UserCreate, UserUpdate, UserResponse
 from app.services import users as user_service
 from app.core.exceptions import (
     UserNotFoundError,
@@ -85,3 +85,33 @@ async def update_user(
             ) from exc
 
         raise
+
+
+# 회원 생성 API
+@router.post(
+    "",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="회원 생성"
+)
+async def create_user(
+    data: UserCreate,
+    db: AsyncSession = Depends(async_get_db)
+):
+    try:
+        return await user_service.create_user(
+            db,
+            data
+        )
+
+    except DuplicateEmailError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="이미 사용 중인 이메일입니다."
+        )
+
+    except DuplicatePhoneNumberError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="이미 사용 중인 휴대폰 번호입니다."
+        )
