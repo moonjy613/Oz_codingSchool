@@ -4,171 +4,189 @@
 
 | 항목 | 내용 |
 |---|---|
-| API 이름 | 회원 목록 조회 API |
+| API명 | 회원 목록 조회 |
+| Method | GET |
+| Endpoint | `/api/v1/users` |
 | 담당자 | 신애 |
-| 설명 | 등록된 전체 회원 목록을 조회한다. |
-| 엔드포인트(Endpoint) | `/api/v1/users` |
-| 메서드(Method) | `GET` |
-| 성공 상태 코드 | 200 OK |
+| 목적 | 전체 회원 목록을 조회하고 이름·이메일 및 부서 조건으로 필터링한다. |
+| 인증 | 이번 과제의 공통 인증·인가 구현 범위 확인 후 적용 예정 |
+| Response Schema | 공통 `UserResponse` |
 
-## 2. 요청(Request)
+## 2. 요청 정보
 
-### Headers
-
-별도의 필수 Header는 공통 Contract에 명시되어 있지 않다.
-
-### Request Body
-
-- 없음
-- GET 요청이므로 요청 본문을 사용하지 않는다.
-
-### Query Parameters
-
-현재 공통 Contract에서 검색 및 필터링 파라미터는 확정되지 않았다.
-
-따라서 본 명세서에서는 별도의 Query Parameter를 정의하지 않는다.
-
-### 요청 예시
+### 2-1. Endpoint
 
 ```http
 GET /api/v1/users
 ```
 
-## 3. 응답(Response)
+기존 공통 Router를 사용하며 별도의 `/admin` 경로를 추가하지 않는다.
 
-### 성공: 200 OK
+### 2-2. Query Parameters
 
-조회된 회원 목록을 반환한다.
+| 파라미터 | 타입 | 필수 여부 | 설명 |
+|---|---|---|---|
+| keyword | string | 선택 | 이름 또는 이메일 검색 |
+| department | Department Enum | 선택 | 부서별 필터링 |
 
-- Response Schema: `list[UserResponse]`
-- 응답 형태: 배열
-- 별도의 응답 Wrapper를 생성하지 않는다.
-- 조회 결과가 없는 경우에도 200 OK와 빈 배열을 반환한다.
+**검색 및 필터 예시**
 
-### 응답 필드
+이름 또는 이메일 검색:
 
-| 필드명 | 타입 | Nullable | 설명 |
+```http
+GET /api/v1/users?keyword=kim
+```
+
+부서별 조회:
+
+```http
+GET /api/v1/users?department=MEDICAL
+```
+
+검색과 부서 필터 동시 적용:
+
+```http
+GET /api/v1/users?keyword=kim&department=MEDICAL
+```
+
+### 2-3. Department Enum
+
+기존 ORM에 정의된 `Department` Enum을 재사용한다.
+
+| 값 | 설명 |
+|---|---|
+| `MEDICAL` | 의료 부서 |
+| `DEV` | 개발 부서 |
+| `RESEARCH` | 연구 부서 |
+
+별도의 Enum 클래스를 새로 정의하지 않는다.
+
+## 3. Response
+
+### 3-1. 성공 응답
+
+- Status Code: `200 OK`
+- Response Type: `list[UserResponse]`
+- 별도의 `users` 응답 Wrapper를 사용하지 않는다.
+- 조회 결과가 없는 경우에도 `200 OK`와 빈 배열 `[]`을 반환한다.
+
+### 3-2. 공통 UserResponse
+
+개별 회원 조회 및 PATCH API와 동일한 공통 `UserResponse`를 사용한다.
+
+| 필드 | 타입 | Nullable | 설명 |
 |---|---|---|---|
 | id | integer | No | 회원 고유 ID |
-| email | string | Yes | 회원 이메일 |
+| email | string | Yes | 이메일 |
 | name | string | Yes | 회원 이름 |
-| phone_number | string | Yes | 회원 전화번호 |
-| gender | Gender | No | 성별 |
-| department | Department | No | 부서 |
-| role | Role | No | 회원 권한 |
-| is_active | boolean | No | 계정 활성화 여부 |
-| created_at | datetime | No | 회원 생성 일시 |
-| updated_at | datetime | Yes | 회원 정보 수정 일시 |
+| phone_number | string | Yes | 휴대전화 번호 |
+| gender | Gender Enum | No | 성별 |
+| department | Department Enum | No | 부서 |
+| role | Role Enum | No | 회원 권한 |
+| is_active | boolean | No | 활성 상태 |
+| created_at | datetime | No | 생성 일시 |
+| updated_at | datetime | Yes | 수정 일시 |
 
-### Enum 기준
+- 기존 ORM의 `Gender`, `Department`, `Role` Enum을 재사용한다.
+- `hashed_password` 및 비밀번호 관련 정보는 응답에 포함하지 않는다.
+- Nullable 여부는 기존 User ORM 정의를 따른다.
 
-기존 `app.models.users`에 정의된 Enum을 재사용한다.
-
-| Enum | 허용 값 |
-|---|---|
-| Gender | `M`, `F` |
-| Department | `MEDICAL`, `DEV`, `RESEARCH` |
-| Role | `PENDING`, `STAFF`, `ADMIN` |
-
-### 성공 응답 예시
+### 3-3. 응답 예시
 
 ```json
 [
   {
     "id": 1,
-    "email": "hong@example.com",
-    "name": "홍길동",
+    "email": "user@example.com",
+    "name": "김신애",
     "phone_number": "010-1234-5678",
-    "gender": "M",
+    "gender": "F",
     "department": "MEDICAL",
     "role": "STAFF",
     "is_active": true,
     "created_at": "2026-12-04T10:00:00",
     "updated_at": null
-  },
-  {
-    "id": 2,
-    "email": null,
-    "name": null,
-    "phone_number": null,
-    "gender": "F",
-    "department": "DEV",
-    "role": "PENDING",
-    "is_active": true,
-    "created_at": "2026-12-04T11:00:00",
-    "updated_at": null
   }
 ]
 ```
 
-※ 예시는 응답 구조 설명용 데이터이다.
-
-※ `hashed_password`는 응답에 포함하지 않는다.
-
-### 조회 결과가 없는 경우
-
-**HTTP Status: 200 OK**
+### 3-4. 조회 결과가 없는 경우
 
 ```json
 []
 ```
 
+Status Code: `200 OK`
+
 ## 4. 오류 응답
 
-| HTTP Status | 발생 상황 | 설명 |
+| HTTP Status | 상황 | 처리 |
 |---|---|---|
-| 500 Internal Server Error | 예상하지 못한 서버 오류 | 내부 오류 정보 및 개인정보를 노출하지 않음 |
+| 422 Unprocessable Entity | Query Parameter의 형식 또는 Enum 값이 유효하지 않은 경우 | FastAPI/Pydantic 검증 오류 |
+| 500 Internal Server Error | 예상하지 못한 서버 내부 오류 | 내부 오류 상세 정보는 외부에 노출하지 않음 |
 
-※ 인증 및 인가 오류는 현재 공통 Contract에서 구현 기준이 확정되지 않았으므로 본 명세서의 확정 범위에서 제외한다.
+인증 및 권한 오류(401, 403)는 이번 과제의 공통 인증·인가 적용 범위가 확정되면 반영한다.
 
-## 5. 처리 로직
+## 5. 계층별 처리 로직
 
-1. 클라이언트가 회원 목록 조회 API를 호출한다.
-2. API에서 기존 `async_get_db` Dependency를 통해 DB Session을 주입받는다.
-3. API에서 Service의 `get_users(db)`를 호출한다.
-4. Service에서 Repository의 `get_users(db)`를 호출한다.
-5. Repository에서 SQLAlchemy `select`를 이용해 회원 목록을 조회한다.
-6. 조회 결과를 반환한다.
-7. API에서 `list[UserResponse]` 형식으로 응답한다.
-8. 조회 결과가 없으면 빈 배열을 반환한다.
+### 5-1. API Layer
 
-## 6. 담당 파일 및 함수
+파일: `app/apis/users.py`
 
-| 계층 | 파일 경로 | 함수 및 역할 |
-|---|---|---|
-| API | `app/apis/users.py` | 회원 목록 조회 Endpoint |
-| Schema | `app/schemas/users.py` | 공통 `UserResponse` 사용 |
-| Repository | `app/repositories/users.py` | `get_users(db)` |
-| Service | `app/services/users.py` | `get_users(db)` |
+- 기존 `router` 사용
+- `GET /api/v1/users` 경로 등록
+- Query Parameter `keyword`, `department` 수신
+- `async_get_db`를 통한 DB 세션 주입
+- Service 계층에 조회 요청 전달
+- `response_model=list[UserResponse]` 지정
 
-### 계층별 책임
+### 5-2. Service Layer
 
-- API: Router, Depends, response_model 및 HTTP 예외 변환
-- Schema: 응답 데이터 검증
-- Repository: SQLAlchemy를 이용한 회원 목록 조회
-- Service: 조회 업무 로직 처리
+파일: `app/services/users.py`
 
-## 7. 테스트 케이스
+- Repository의 회원 목록 조회 함수 호출
+- 검색어 및 부서 필터 조건 전달
+- 조회 결과 반환
+- GET 요청이므로 commit/rollback을 수행하지 않는다.
 
-| 테스트 ID | 테스트 상황 | 예상 결과 |
-|---|---|---|
-| TC-01 | 회원 데이터가 존재하는 경우 | 200 OK, 회원 목록 반환 |
-| TC-02 | 회원 데이터가 없는 경우 | 200 OK, 빈 배열 반환 |
-| TC-03 | 여러 회원 데이터가 존재하는 경우 | 200 OK, 전체 회원 목록 반환 |
-| TC-04 | 응답 필드 확인 | 공통 UserResponse의 10개 필드 반환 |
-| TC-05 | 비밀번호 노출 여부 확인 | hashed_password 미포함 |
-| TC-06 | Nullable 필드 확인 | null 값이 정상적으로 반환됨 |
+### 5-3. Repository Layer
 
-## 8. 개발 시 유의사항
+파일: `app/repositories/users.py`
 
-1. 기존 `User` ORM 모델을 그대로 사용한다.
-2. 기존 `async_get_db` Dependency를 사용한다.
-3. `Gender`, `Department`, `Role`은 기존 ORM Enum을 재사용한다.
-4. API → Service → Repository 계층 구조를 유지한다.
-5. 동일한 DB Session을 각 계층에 전달한다.
-6. Repository에서는 commit/rollback을 수행하지 않는다.
-7. GET 조회 API이므로 commit하지 않는다.
-8. 비동기 DB 호출에는 `await`를 사용한다.
-9. 응답은 `list[UserResponse]`로 반환하고 별도의 Wrapper를 만들지 않는다.
-10. 비밀번호 및 비밀번호 해시는 응답에 포함하지 않는다.
-11. 실제 DB 테스트를 완료하지 못한 경우 미검증으로 표시한다.
+- SQLAlchemy `select()`를 사용하여 회원 데이터 조회
+- `keyword`가 전달되면 이름 또는 이메일 검색 조건 적용
+- `department`가 전달되면 부서 조건 적용
+- 조회 결과를 ORM User 객체 목록으로 반환
+- Repository에서 commit/rollback을 수행하지 않는다.
+
+## 6. 테스트 케이스
+
+| No. | 테스트 항목 | 요청 조건 | 기대 결과 |
+|---|---|---|---|
+| 1 | 전체 회원 조회 | 조건 없이 요청 | 200, 회원 목록 반환 |
+| 2 | 회원이 없는 경우 | DB에 회원 데이터 없음 | 200, `[]` 반환 |
+| 3 | 이름 검색 | `keyword=kim` | 이름 검색 조건에 맞는 회원 반환 |
+| 4 | 이메일 검색 | `keyword=user` | 이메일 검색 조건에 맞는 회원 반환 |
+| 5 | 부서별 조회 | `department=MEDICAL` | 해당 부서 회원 반환 |
+| 6 | 검색 및 필터 동시 적용 | keyword + department | 두 조건을 적용한 회원 반환 |
+| 7 | 잘못된 Enum 값 | `department=UNKNOWN` | 422 반환 |
+| 8 | 잘못된 Query Parameter | 유효하지 않은 요청 형식 | 422 반환 |
+
+실제 DB 테스트를 완료하지 못한 경우 미검증으로 표시한다.
+
+## 7. 보안 및 공통 개발 기준
+
+- 기존 공통 Router와 DB Session Dependency를 사용한다.
+- 공통 `UserResponse`를 재사용한다.
+- 기존 ORM의 Enum을 재사용한다.
+- 비밀번호 및 해시값을 응답에 포함하지 않는다.
+- 인증 및 ADMIN 권한 검증은 팀 공통 구현 범위에 따라 추후 연동한다.
+- 다른 담당자가 구현한 공통 Schema 및 Service 코드를 중복 작성하지 않는다.
+
+## 8. 구현 범위 및 유의 사항
+
+- 목록 조회는 `200 OK`를 기본 성공 응답으로 사용한다.
+- 조회 결과가 없더라도 404를 반환하지 않는다.
+- 별도의 응답 Wrapper를 사용하지 않는다.
+- 페이지네이션 및 정렬 기능은 이번 명세 범위에 포함하지 않는다.
+- 공통 `UserResponse`와 계층별 함수는 최종 Merge 단계에서 통합한다.
