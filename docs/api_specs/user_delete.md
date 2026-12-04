@@ -1,5 +1,7 @@
 # 회원 삭제 API 명세서 (user_delete)
 
+> 본 문서는 Day05 개별 API 구현 및 검증 기록입니다. 최신 계약은 [Day05 회원 관리 API 통합 명세서](d5_user_api_spec.md)를 참고해 주세요.
+
 - 담당: 지혜
 - 브랜치: `d5-user-delete`
 - 근거: `D5_common_api_contract.md`(팀 공통 기준), REQ-USER-009, 팀장 PR #20 리뷰(Soft Delete 변경 요청), `docs/team_guide/D5_api_development_guide.md` 2·3절, Day04 ORM(`app/models/users.py`, `app/models/xray_images.py`), migration `2e8404b01b74`
@@ -105,3 +107,9 @@ N/A (본문 없음)
 | 2 | 미검증 | GET 상세(신애) 통합 전 |
 | 6 | 미검증 | 문자 id는 FastAPI가 422 처리 (Swagger 입력칸이 숫자만 받음) |
 | 8 | 미검증 | X-ray 등록 API 없음 |
+
+## 11. 최종 정책 검증
+
+Soft Delete는 회원 행을 유지하고 `is_active=False`로 변경한다. 탈퇴 회원은 GET 목록에서 제외되며 상세 GET, PATCH 및 재삭제는 404와 `회원을 찾을 수 없습니다.`를 반환한다. 탈퇴 회원의 이메일 또는 휴대폰 번호는 재가입에 사용할 수 없다.
+
+최종 MySQL 검증에서 신규 테스트 회원의 DELETE 204 및 빈 본문, 행 유지·비활성화·`updated_at` 갱신, 미존재 및 재삭제 404, GET 목록 제외와 상세 404를 확인했다. 기존 표는 담당자의 당시 결과다.

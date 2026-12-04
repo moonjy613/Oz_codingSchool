@@ -1,0 +1,349 @@
+# Day05 — 회원 관리 API 통합 명세서
+
+| 항목 | 내용 |
+| --- | --- |
+| 문서명 | Day05 — 회원 관리 API 통합 명세서 |
+| 버전 | v1.0 |
+| 상태 | Final |
+| 목적 | 회원 CRUD의 요청·응답 계약과 최종 업무 정책을 한곳에서 확인한다. |
+| 적용 범위 | `/api/v1/users` 및 `/api/v1/users/{user_id}`의 5개 작업 |
+| 작성 기준 | `d5-final-validation`, 기준 커밋 `a98173f` 위의 최종 정책 구현 |
+| 문서 관계 | 이 문서는 Day05 회원 API의 공식 통합 명세서다. 개별 명세서는 담당자별 구현과 검증 이력을 보존한다. |
+
+`Final`은 명세의 버전 상태다. 작성 시점의 최종 정책 변경은 `d5-final-validation`에서 검토한다. API 동작은 소스와 OpenAPI, 업무 정책은 확정된 팀 정책, 검증 결과는 실행 기록을 근거로 한다.
+
+## 1. 개요
+
+Day05에서는 회원 생성, 목록·상세 조회, 부분 수정, 탈퇴를 제공하는 FastAPI API를 구현한다. Pydantic v2는 요청과 응답의 구조를 다루고, SQLAlchemy의 비동기 ORM은 Python 객체와 MySQL 테이블을 연결한다. MySQL은 회원 행과 제약조건을 관리하며, Alembic은 DB 스키마 버전을 추적한다. 비밀번호는 pwdlib의 Argon2 방식으로 해싱한다.
+
+```mermaid
+flowchart LR
+    Client["클라이언트"] --> Router["FastAPI Router"]
+    Router --> Schema["Pydantic 요청 검증 및 응답 직렬화"]
+    Schema --> Router
+    Router --> Service["Service: 업무 규칙과 트랜잭션"]
+    Service --> Repository["Repository: 조회 및 저장"]
+    Repository --> ORM["SQLAlchemy AsyncSession 및 ORM"]
+    ORM --> DB["MySQL users"]
+    Migration["Alembic: 스키마 버전 관리"] --> DB
+```
+
+## 2. API 요약
+
+| Method | Endpoint | 기능 | 정상 응답 | 주요 오류 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/v1/users` | 회원 생성 | 201 | 409, 422, 500 |
+| GET | `/api/v1/users` | 회원 목록 조회 | 200 | 422, 500 |
+| GET | `/api/v1/users/{user_id}` | 회원 상세 조회 | 200 | 404, 422, 500 |
+| PATCH | `/api/v1/users/{user_id}` | 회원 정보 수정 | 200 | 404, 409, 422, 500 |
+| DELETE | `/api/v1/users/{user_id}` | 회원 탈퇴 | 204 | 404, 422, 500 |
+
+## 3. 회원 데이터 모델
+
+### DB 컬럼과 공통 응답
+
+`UserResponse`는 ORM 속성에서 직렬화하며 아래에서 응답으로 표시한 **10개 키를 모두 반환**한다. Nullable인 응답 키는 값이 없으면 `null`이다. 요청에서 필드를 보내야 하는지는 다음 절의 Pydantic 규칙을 따른다.
+
+| 필드 | DB 타입 | DB NULL | 생성 시 기본값 또는 지정 주체 | DB 제약 | API 노출 및 설명 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | Integer | 불가 | DB 자동 증가 | PK | 상세·수정·탈퇴의 path parameter, 응답 integer |
+| `email` | String(255) | 가능 | 없음 | UNIQUE | POST·PATCH 요청, 응답 string 또는 null |
+| `name` | String(20) | 가능 | 없음 | 길이 20 | POST·PATCH 요청, 응답 string 또는 null |
+| `phone_number` | String(20) | 가능 | 없음 | UNIQUE | POST·PATCH 요청, 응답 string 또는 null |
+| `hashed_password` | String(255) | 가능 | Service가 Argon2 해시 저장 | 길이 255 | DB 전용. 요청·응답에서 제외 |
+| `gender` | Enum | 불가 | 없음 | Gender | POST·PATCH 요청, 응답 enum |
+| `department` | Enum | 불가 | 없음 | Department | POST 요청, 목록 query filter, 응답 enum |
+| `role` | Enum | 불가 | DB 기본값 없음. 생성 Service가 `PENDING` 지정 | Role | 응답 enum |
+| `is_active` | Boolean | 불가 | ORM `True`, DB `1` | NOT NULL | 응답 boolean. 계정 활성 여부 |
+| `created_at` | DateTime | 불가 | DB `now()` | NOT NULL | 응답 datetime 문자열 |
+| `updated_at` | DateTime | 가능 | 생성 직후 null, ORM UPDATE에서 `now()` | NULL 허용 | 응답 datetime 문자열 또는 null |
+
+`password`는 POST·PATCH의 요청 전용 필드다. 평문을 DB에 저장하지 않으며, 정상 API 응답에는 평문과 해시를 모두 넣지 않는다. 확인한 개발 DB의 시간대는 UTC였으며 예시의 MySQL DateTime 응답에는 오프셋이 없다.
+
+| 타입 | 허용값 |
+| --- | --- |
+| Gender | `M`, `F` |
+| Department | `MEDICAL`, `DEV`, `RESEARCH` |
+| Role | `PENDING`, `STAFF`, `ADMIN` |
+
+`Role`은 권한 분류를 나타내는 Enum이다. `is_active`는 활성 여부를 나타내는 별도의 boolean이다.
+
+## 4. 공통 업무 정책
+
+1. POST의 비밀번호 검증 규칙을 PATCH에도 적용한다. 비밀번호 저장 또는 변경 시 Argon2로 해싱한다.
+2. POST의 전화번호 검증 규칙을 PATCH에도 적용한다.
+3. 상세 GET과 PATCH는 비활성 회원에게 `404`를 반환한다. 목록에는 활성 회원만 포함한다.
+4. Soft Delete는 DB 행을 보존하고 `is_active=False`로 바꾼다. 재삭제는 `404`다. 탈퇴 회원의 이메일이나 전화번호를 재사용하면 `409`이며 DB UNIQUE 제약은 유지한다.
+5. 회원 API의 업무 오류 메시지는 한국어로 반환한다. 공통 `422` 및 `500` 응답은 기존 계약을 따른다.
+
+PATCH는 전달된 필드만 수정한다. 생략한 기저장 필드는 유지되고, 레거시 데이터는 조회 시 그대로 직렬화된다.
+
+## 5. 공통 요청 검증
+
+POST·PATCH의 JSON 본문은 모델에 선언된 필드만 허용한다.
+
+| 필드 | POST | PATCH | 값의 검증 |
+| --- | --- | --- | --- |
+| `email` | 필수 | 선택 | `EmailStr`, 최대 255자 |
+| `name` | 필수 | 선택 | 문자열 1~20자 |
+| `password` | 필수 | 선택 | 문자열 8~128자, 공백만 입력 불가 |
+| `phone_number` | 필수 | 선택 | 최대 20자, `^[0-9-]+$`. 숫자와 하이픈 허용, 빈 문자열·영문·공백 거부 |
+| `gender` | 필수 | 선택 | Gender Enum |
+| `department` | 필수 | 수정 불가 | Department Enum |
+
+POST의 여섯 필드는 null을 허용하지 않는다. PATCH는 적어도 한 필드를 전달해야 하며, 생략은 기존 값 유지, 명시적 `null`과 빈 객체는 `422`다. `id`, `role`, `is_active`, `hashed_password`, 타임스탬프를 본문으로 지정할 수도 없다.
+
+POST와 PATCH는 Pydantic `Annotated` 타입인 `Password`와 `PhoneNumber`를 공유한다. 필드 제약은 `Field`, 비밀번호 공백 검사는 `AfterValidator`, PATCH의 생략·null 구분은 모델 검증에서 처리한다.
+
+## 6. API 상세
+
+모든 예시는 가상 데이터다. 오류 본문은 [공통 오류 처리](#7-공통-오류-처리)를 따른다.
+
+### API 1. 회원 생성
+
+- **목적과 경로** — `POST /api/v1/users`로 신규 회원을 등록한다. Path 및 query parameter는 없다.
+- **요청 본문** — `UserCreate` JSON. [공통 요청 검증](#5-공통-요청-검증)의 POST 필드 여섯 개가 모두 필요하다.
+- **업무 처리** — 이메일, 전화번호 순으로 중복을 확인한다. 탈퇴 회원도 조회 대상이다. Service가 비밀번호를 해싱하고 `PENDING` 역할로 저장하며 ORM 기본값으로 활성화한다.
+- **정상 및 오류 응답** — `201 Created`와 `UserResponse`. 중복 `409`, 검증 실패 `422`, 예상 밖 오류 `500`.
+- **관련 검증** — DB 저장, 초기 상태, Argon2, 활성·탈퇴 회원 중복, 잘못된 입력의 안전한 `422`.
+
+```http
+POST /api/v1/users
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "sample@example.com",
+  "password": "Example-Only-123",
+  "name": "예시 회원",
+  "phone_number": "010-0000-1234",
+  "gender": "F",
+  "department": "DEV"
+}
+```
+
+```json
+{
+  "id": 101,
+  "email": "sample@example.com",
+  "name": "예시 회원",
+  "phone_number": "010-0000-1234",
+  "gender": "F",
+  "department": "DEV",
+  "role": "PENDING",
+  "is_active": true,
+  "created_at": "2026-12-04T10:00:00",
+  "updated_at": null
+}
+```
+
+### API 2. 회원 목록 조회
+
+- **목적과 경로** — `GET /api/v1/users`로 활성 회원을 조회한다. Path parameter와 요청 본문은 없다.
+- **Query Parameters** — `keyword`는 선택 문자열이며 제공 시 최소 1자다. `department`는 선택 Department Enum이다.
+- **업무 처리** — 이름 또는 이메일을 `ILIKE` 부분 검색하고 부서는 정확히 일치시킨다. 두 조건을 함께 보내면 `활성 AND (이름 OR 이메일) AND 부서`를 적용한다.
+- **정상 및 오류 응답** — `200 OK`와 `list[UserResponse]`. 일치하지 않으면 `200`과 `[]`. 잘못된 쿼리 `422`, 예상 밖 오류 `500`.
+- **관련 검증** — 이름·이메일 검색, 부서 및 조합 필터, 빈 결과, 비활성 회원 제외.
+
+```http
+GET /api/v1/users?keyword=sample&department=DEV
+```
+
+```json
+[
+  {
+    "id": 101,
+    "email": "sample@example.com",
+    "name": "예시 회원",
+    "phone_number": "010-0000-1234",
+    "gender": "F",
+    "department": "DEV",
+    "role": "PENDING",
+    "is_active": true,
+    "created_at": "2026-12-04T10:00:00",
+    "updated_at": null
+  }
+]
+```
+
+### API 3. 회원 상세 조회
+
+- **목적과 경로** — `GET /api/v1/users/{user_id}`로 활성 회원 한 명을 조회한다.
+- **요청 명세** — Path의 `user_id`는 필수 정수다. Query parameter와 본문은 없다.
+- **업무 처리** — Repository가 ID로 조회하고 Service가 회원 존재와 활성 여부를 판단한다.
+- **정상 및 오류 응답** — `200 OK`와 단일 `UserResponse`. 미존재·비활성 `404`, 정수가 아닌 ID `422`, 예상 밖 오류 `500`.
+- **관련 검증** — 정상 상세, 미존재·비활성 차단, 잘못된 ID, 민감정보 미노출.
+
+```http
+GET /api/v1/users/101
+```
+
+`200` 응답 예시는 API 1의 단일 `UserResponse` 객체와 같은 형식이다. 탈퇴한 회원을 조회한 경우의 응답은 다음과 같다.
+
+```json
+{"detail": "회원을 찾을 수 없습니다."}
+```
+
+### API 4. 회원 정보 수정
+
+- **목적과 경로** — `PATCH /api/v1/users/{user_id}`로 활성 회원의 일부 필드를 수정한다.
+- **요청 명세** — Path의 `user_id`는 필수 정수다. Query parameter는 없다. `UserUpdate` JSON은 [공통 요청 검증](#5-공통-요청-검증)의 PATCH 허용 필드를 사용한다.
+- **업무 처리** — 미존재·비활성 회원을 차단한 뒤 전달된 필드만 반영한다. 새 이메일과 전화번호는 자기 자신을 제외해 중복 확인하며, 비밀번호를 전달하면 새 해시를 저장한다.
+- **정상 및 오류 응답** — `200 OK`와 변경 후 `UserResponse`. 미존재·비활성 `404`, 중복 `409`, 잘못된 ID·본문 `422`, 예상 밖 오류 `500`.
+- **관련 검증** — 생략 필드 유지, 한국어 업무 오류, 업데이트 시각·해시 갱신, 거부 요청의 DB 불변.
+
+```http
+PATCH /api/v1/users/101
+Content-Type: application/json
+```
+
+```json
+{"name": "수정된 예시 회원"}
+```
+
+```json
+{
+  "id": 101,
+  "email": "sample@example.com",
+  "name": "수정된 예시 회원",
+  "phone_number": "010-0000-1234",
+  "gender": "F",
+  "department": "DEV",
+  "role": "PENDING",
+  "is_active": true,
+  "created_at": "2026-12-04T10:00:00",
+  "updated_at": "2026-12-04T11:00:00"
+}
+```
+
+### API 5. 회원 탈퇴
+
+- **목적과 경로** — `DELETE /api/v1/users/{user_id}`로 활성 회원을 Soft Delete한다.
+- **요청 명세** — Path의 `user_id`는 필수 정수다. Query parameter와 본문은 없다.
+- **업무 처리** — 존재하는 활성 회원을 찾아 `is_active=False`로 변경하고 커밋한다. DB 행과 이메일·전화번호는 보존한다.
+- **정상 및 오류 응답** — `204 No Content`이며 본문은 **0바이트**다. 미존재·재삭제 `404`, 잘못된 ID `422`, 예상 밖 오류 `500`.
+- **관련 검증** — 빈 응답, 행 및 상태, 수정 시각 갱신, 재삭제 `404`, 이후 목록 제외·상세 `404`.
+
+```http
+DELETE /api/v1/users/101
+```
+
+```http
+HTTP/1.1 204 No Content
+```
+
+## 7. 공통 오류 처리
+
+| HTTP 상태 | 조건 | `detail` |
+| --- | --- | --- |
+| 404 | 상세·수정·탈퇴 대상이 미존재 또는 비활성 | `회원을 찾을 수 없습니다.` |
+| 409 | 이메일 중복 | `이미 사용 중인 이메일입니다.` |
+| 409 | 전화번호 중복 | `이미 사용 중인 휴대폰 번호입니다.` |
+| 409 | PATCH 중 MySQL 중복 오류 1062 | `이미 사용 중인 회원 정보입니다.` |
+| 422 | 본문·path·query 검증 실패 | `type`, `loc`, `msg`만 담은 오류 객체 배열 |
+| 500 | 응답 시작 전 미처리 서버·DB 오류 | `서버 내부 오류가 발생했습니다.` |
+
+업무 오류는 `{"detail": "메시지"}` 형식이다. POST에서 이메일과 전화번호가 모두 중복이면 이메일을 먼저 검사한다. 422 처리기는 요청 본문, 입력값, 검증 컨텍스트를 제외하고 알려진 위치와 고정 메시지를 사용한다. 임의의 추가 키 이름은 가려서 반환한다. 500 응답에는 내부 DB 오류, SQL 파라미터와 민감정보가 포함되지 않는다.
+
+```json
+{
+  "detail": [
+    {"type": "missing", "loc": ["body", "email"], "msg": "Field required"}
+  ]
+}
+```
+
+```json
+{"detail": "서버 내부 오류가 발생했습니다."}
+```
+
+## 8. 회원 생명주기와 Soft Delete
+
+```mermaid
+flowchart TD
+    Create["POST 생성: role=PENDING, is_active=true"] --> Active["활성 회원"]
+    Active --> Get["목록·상세 조회 가능"]
+    Active --> Patch["PATCH 부분 수정"]
+    Patch --> Active
+    Active --> Delete["DELETE Soft Delete"]
+    Delete --> Inactive["비활성: is_active=false, DB 행 유지"]
+    Inactive --> Hidden["목록 제외, 상세·PATCH·재삭제 404"]
+    Inactive --> Reserved["같은 이메일 또는 전화번호로 POST 시 409"]
+```
+
+탈퇴는 `is_active`의 변화다. Role의 변경이나 계정 재활성화 경로는 이 API에 구현돼 있지 않다.
+
+## 9. DB 및 계층별 구성
+
+| 구성 | 역할 |
+| --- | --- |
+| API Router | 하나의 회원 라우터에 경로와 상태 코드를 등록하고 업무 예외를 HTTP 응답으로 변환 |
+| Pydantic Schema | 입력 검증과 공통 `UserResponse` 직렬화 |
+| Service | 활성 여부·중복 판단, 해싱, 쓰기 트랜잭션의 commit·rollback |
+| Repository | SQLAlchemy 조회·add·flush. 공통 ID 조회는 활성 여부와 무관하게 조회 |
+| DB Session | `async_get_db`가 요청에 `AsyncSession`을 주입하고 컨텍스트 종료 시 닫음 |
+| MySQL·ORM | `users` 행 보존. 이메일과 전화번호에 각각 UNIQUE 적용 |
+| Alembic | 확인된 `current`·`heads`는 `2e8404b01b74` |
+| 공통 예외 처리 | 요청 검증 오류 처리기와 미처리 HTTP 오류를 처리하는 ASGI 미들웨어 |
+
+Soft Delete 이후에도 두 식별자 값과 DB 행이 그대로 남는다. Service의 중복 조회에 비활성 행도 포함되고, DB UNIQUE는 활성 상태와 무관하게 적용된다.
+
+## 10. 테스트 및 품질 검증
+
+| 검증 범위 | PASS | FAIL | BLOCKED | NOT TESTED |
+| --- | ---: | ---: | ---: | ---: |
+| 기존 자동화 테스트 | 15 | 0 | 0 | 0 |
+| 신규 자동화 테스트 | 10 | 0 | 0 | 0 |
+| 실제 MySQL 검증 | 50 | 0 | 0 | 1 |
+| 합계 | 75 | 0 | 0 | 1 |
+
+자동화는 테스트 메서드 수, 실제 MySQL 검증은 일회성 실행 스크립트의 개별 검증 항목 수다. 합계는 서로 다른 단위의 실행 기록을 더한 수치이며 코드 커버리지로 해석할 수 없다.
+
+| 검증 범위 | 확인 결과 |
+| --- | --- |
+| 검증 규칙 통일 | 자동화에서 POST·PATCH 길이 경계 및 형식 비교. MySQL에서 잘못된 요청 `422`, 수정 생략 시 기존 값 유지 |
+| 비활성 PATCH | 모의 Service 테스트에서 쓰기 미호출, 실제 MySQL에서 `404`와 행 불변 확인 |
+| 탈퇴 정보 재사용 및 업무 오류 언어 | 이메일만·전화번호만·둘 다 `409` 및 신규 행 미생성. `404`·`409`의 한국어 문구 확인 |
+| CRUD 및 회귀 | 생성·조회·수정·탈퇴 성공과 오류, 목록 검색·필터, Practice 정상·오류 경로 확인 |
+| 민감정보 보호 | 비밀번호 Argon2 저장, 정상 응답과 422에 원문·해시 미노출. 모의 DB 예외에서 고정 500 JSON 확인 |
+
+MySQL 실행 식별자는 `98234efc85`다. 가상 ID `6`은 Soft Delete, ID `7`은 활성 상태로 보존했다. 기존 ID `3`, `4`, `5`는 수정하지 않았다.
+
+## 11. 실행 및 테스트
+
+프로젝트 루트에서 실행한다. `pyproject.toml`의 요구사항은 Python 3.13 이상이다. 로컬 DB 연결 설정과 실행 중인 MySQL을 확인한 뒤 API를 실행한다. 이미 실행 중인 서버는 그대로 사용할 수 있다.
+
+```sh
+uv sync
+docker compose ps mysql
+uv run alembic current
+uv run alembic heads
+uv run uvicorn app.main:app --reload
+```
+
+기본 포트로 실행한 Swagger UI는 [localhost의 /docs](http://127.0.0.1:8000/docs)에서 접근한다. macOS에서 검증한 자동화 테스트 명령은 다음과 같다.
+
+```sh
+.venv/bin/python -B -m unittest discover -s tests -v
+```
+
+## 12. 참고 명세와 기여
+
+| API | 보존된 개별 명세 | 확인된 담당자 및 이력 |
+| --- | --- | --- |
+| 생성 | [회원 생성](user_create.md) | `wltnkwon`, 생성 API 커밋 `b57eb02`, PR #24 |
+| 목록 | [회원 목록](../D5_user_list.md) | 신애(`yeon080`), GET 커밋 `654a40d`, `20519e4`, PR #23·#26 |
+| 상세 | [회원 상세](../D5_user_detail.md) | 신애(`yeon080`), 공통 응답과 상세 조회, PR #23·#26 |
+| 수정 | [회원 수정](user_update.md) | 지윤, PATCH 커밋 `df2b309`, PR #19 |
+| 탈퇴 | [회원 탈퇴](user_delete.md) | 지혜, DELETE·Soft Delete 커밋 `637b596`, `dc359eb`, PR #20 |
+
+공통 예외 처리 PR #25와 GET 통합 PR #26의 이력이 포함된 코드를 기준으로 작성했다. 개별 문서의 초기 가정과 시험 기록은 당시 개발 이력으로 보존한다.
+
+## 13. 알려진 제한사항
+
+- 실제 DB 장애 유도는 미실시했다. 500 계약은 모의 DB 예외로 검증했다.
+- 실제 MySQL 50개 검증은 일회성 실행 스크립트 결과다. 저장소에서 반복 실행할 수 있는 자동화 명령은 격리 테스트를 실행한다.
+- 레거시 저장값에 대한 소급 검증과 정정은 적용하지 않는다.
+- 페이지네이션, 정렬 옵션, 인증·인가, 계정 재활성화는 현재 회원 API에서 제공하지 않는다.
+- 검증 집계는 로컬 실행 기록이다. 작성 시점에 이 변경의 GitHub CI 결과는 없다.

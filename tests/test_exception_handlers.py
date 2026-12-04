@@ -114,13 +114,13 @@ class ExceptionHandlerTests(unittest.TestCase):
             ("DELETE", f"{USERS}/1", "delete_user", UserNotFoundError(), 404,
              "회원을 찾을 수 없습니다.", {}),
             ("PATCH", f"{USERS}/1", "update_user", UserNotFoundError(), 404,
-             "User not found.", {"json": {"name": "Test"}}),
+             "회원을 찾을 수 없습니다.", {"json": {"name": "Test"}}),
             ("POST", USERS, "create_user", DuplicateEmailError(), 409,
              "이미 사용 중인 이메일입니다.", {"json": VALID_USER}),
             ("POST", USERS, "create_user", DuplicatePhoneNumberError(), 409,
              "이미 사용 중인 휴대폰 번호입니다.", {"json": VALID_USER}),
             ("PATCH", f"{USERS}/1", "update_user", DuplicateEmailError(), 409,
-             "Email already exists.", {"json": {"email": VALID_USER["email"]}}),
+             "이미 사용 중인 이메일입니다.", {"json": {"email": VALID_USER["email"]}}),
         ]
         for method, url, service, error, status, detail, kwargs in cases:
             with self.subTest(method=method, detail=detail):

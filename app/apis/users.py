@@ -19,6 +19,11 @@ router = APIRouter(
 )
 
 
+USER_NOT_FOUND = "회원을 찾을 수 없습니다."
+EMAIL_ALREADY_USED = "이미 사용 중인 이메일입니다."
+PHONE_ALREADY_USED = "이미 사용 중인 휴대폰 번호입니다."
+
+
 # Day05 회원 CRUD API 구현 예정
 # GET    ""           : 전체 회원 조회
 # GET    "/{user_id}" : 개별 회원 조회
@@ -49,26 +54,26 @@ async def update_user(
     except UserNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found."
+            detail=USER_NOT_FOUND
         )
 
     except DuplicateEmailError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Email already exists."
+            detail=EMAIL_ALREADY_USED
         )
 
     except DuplicatePhoneNumberError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Phone number already exists."
+            detail=PHONE_ALREADY_USED
         )
 
     except IntegrityError as exc:
         if getattr(exc.orig, "args", ())[:1] == (1062,):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Duplicate user information."
+                detail="이미 사용 중인 회원 정보입니다."
             ) from exc
 
         raise
@@ -94,13 +99,13 @@ async def create_user(
     except DuplicateEmailError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="이미 사용 중인 이메일입니다."
+            detail=EMAIL_ALREADY_USED
         )
 
     except DuplicatePhoneNumberError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="이미 사용 중인 휴대폰 번호입니다."
+            detail=PHONE_ALREADY_USED
         )
 
     
@@ -114,7 +119,7 @@ async def delete_user(user_id: int, db: AsyncSession = Depends(async_get_db)):
     try:
         await user_service.delete_user(db, user_id)
     except UserNotFoundError:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "회원을 찾을 수 없습니다.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, USER_NOT_FOUND)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -154,5 +159,5 @@ async def get_user(
     except UserNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="회원을 찾을 수 없습니다."
+            detail=USER_NOT_FOUND
         )
