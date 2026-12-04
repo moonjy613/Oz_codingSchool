@@ -108,7 +108,7 @@ async def create_user(
             detail=PHONE_ALREADY_USED
         )
 
-    
+
 # ----- 삭제 (담당: 지혜) : Soft Delete -----
 @router.delete(
     "/{user_id}",
