@@ -77,3 +77,18 @@
 - 허용되지 않은 필드 입력
 - 비밀번호 해싱 확인
 - 수정하지 않은 기존 필드 유지 확인
+
+### Validation Rules
+
+- 모든 Request Body 필드는 선택 입력이다.
+- 최소 하나 이상의 수정 항목을 입력해야 한다.
+- 명시적인 null 입력은 허용하지 않는다.
+- email은 유효한 이메일 형식이어야 한다.
+- name은 1~20자이다.
+- phone_number는 1~20자이다.
+- password는 8~128자이다.
+- gender는 M 또는 F만 허용한다.
+- Schema에 정의되지 않은 필드는 허용하지 않는다.
+- id, department, role, is_active, created_at,
+  updated_at, hashed_password는 직접 수정할 수 없다.
+- 검증 실패 시 HTTP 422를 반환한다.
