@@ -1,7 +1,7 @@
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.users import User
+from app.models.users import Department, User
 
 
 # 전화번호로 회원 조회
@@ -33,3 +33,33 @@ async def update_user(
     await db.refresh(user)
 
     return user
+
+
+
+# 활성 회원 목록 조회
+async def get_users(
+    db: AsyncSession,
+    keyword: str | None = None,
+    department: Department | None = None
+) -> list[User]:
+
+    stmt = select(User).where(User.is_active.is_(True))
+
+    # 이름 또는 이메일 검색
+    if keyword:
+        search_term = f"%{keyword}%"
+
+        stmt = stmt.where(
+            or_(
+                User.name.ilike(search_term),
+                User.email.ilike(search_term)
+            )
+        )
+
+    # 부서 필터
+    if department is not None:
+        stmt = stmt.where(User.department == department)
+
+    result = await db.execute(stmt)
+
+    return list(result.scalars().all())

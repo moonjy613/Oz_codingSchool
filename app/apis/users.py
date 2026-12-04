@@ -12,12 +12,13 @@ router = APIRouter(
 # PATCH  "/{user_id}" : 회원 정보 수정
 # DELETE "/{user_id}" : 회원 삭제
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.databases import async_get_db
 from app.schemas.users import UserUpdate, UserResponse
+from app.models.users import Department
 from app.services import users as user_service
 from app.core.exceptions import (
     UserNotFoundError,
@@ -85,3 +86,43 @@ async def update_user(
             ) from exc
 
         raise
+
+
+# 회원 목록 조회 API
+@router.get(
+    "",
+    response_model=list[UserResponse],
+    status_code=status.HTTP_200_OK,
+    summary="회원 목록 조회"
+)
+async def get_users(
+    keyword: str | None = Query(default=None, min_length=1),
+    department: Department | None = None,
+    db: AsyncSession = Depends(async_get_db)
+):
+    return await user_service.get_users(
+        db,
+        keyword,
+        department
+    )
+
+
+# 개별 회원 조회 API
+@router.get(
+    "/{user_id}",
+    response_model=UserResponse,
+    status_code=status.HTTP_200_OK,
+    summary="회원 상세 조회"
+)
+async def get_user(
+    user_id: int,
+    db: AsyncSession = Depends(async_get_db)
+):
+    try:
+        return await user_service.get_user(db, user_id)
+
+    except UserNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found."
+        )
