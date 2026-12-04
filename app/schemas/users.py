@@ -5,6 +5,7 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    field_validator,
     model_validator,
 )
 
@@ -63,3 +64,22 @@ class UserUpdate(BaseModel):
                 )
 
         return self
+
+
+# POST 회원 생성 요청 Schema
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    name: str = Field(min_length=1, max_length=20)
+    phone_number: str = Field(max_length=20, pattern=r"^[0-9-]+$")
+    gender: Gender
+    department: Department
+
+    @field_validator("password")
+    @classmethod
+    def password_not_blank(cls, value: str) -> str:
+        if value.strip() == "":
+            raise ValueError("비밀번호는 공백만으로 이루어질 수 없습니다.")
+        return value
