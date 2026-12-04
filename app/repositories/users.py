@@ -1,7 +1,7 @@
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.users import User
+from app.models.users import Department, User
 
 
 # 전화번호로 회원 조회
@@ -62,7 +62,7 @@ async def create_user(
     return user
 
 
-# [임시] 신애님 담당 함수. 신애님 코드가 day05에 합쳐지면 이 함수는 지운다.
+# 활성 여부와 관계없이 회원 ID로 조회
 async def get_user_by_id(db: AsyncSession, user_id: int) -> User | None:
     result = await db.execute(select(User).where(User.id == user_id))
     return result.scalar_one_or_none()
@@ -72,3 +72,32 @@ async def get_user_by_id(db: AsyncSession, user_id: int) -> User | None:
 async def deactivate_user(db: AsyncSession, user: User) -> None:
     user.is_active = False  # 행은 지우지 않고 "탈퇴" 표시만 한다
     await db.flush()        # DB에 변경 내용을 보낸다 (commit은 Service가 한다)
+
+
+# 활성 회원 목록 조회
+async def get_users(
+    db: AsyncSession,
+    keyword: str | None = None,
+    department: Department | None = None
+) -> list[User]:
+
+    stmt = select(User).where(User.is_active.is_(True))
+
+    # 이름 또는 이메일 검색
+    if keyword:
+        search_term = f"%{keyword}%"
+
+        stmt = stmt.where(
+            or_(
+                User.name.ilike(search_term),
+                User.email.ilike(search_term)
+            )
+        )
+
+    # 부서 필터
+    if department is not None:
+        stmt = stmt.where(User.department == department)
+
+    result = await db.execute(stmt)
+
+    return list(result.scalars().all())
