@@ -2,15 +2,22 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from starlette.staticfiles import StaticFiles
 from starlette.responses import FileResponse
 
 
 from app.apis.practice_apis import router as practice_router
 from app.apis.users import router as users_router
+from app.core.exception_handlers import (
+    InternalServerErrorMiddleware,
+    handle_request_validation_error,
+)
 
 
 app = FastAPI()
+app.add_exception_handler(RequestValidationError, handle_request_validation_error)
+app.add_middleware(InternalServerErrorMiddleware)
 
 # 연습용 API 라우터 연결 (아래 catch_all 보다 먼저 등록해야 동작해요)
 app.include_router(practice_router)
