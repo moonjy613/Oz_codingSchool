@@ -2,8 +2,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.users import User
-from app.schemas.users import UserUpdate
+from app.models.users import Role, User
+from app.schemas.users import UserCreate, UserUpdate
 from app.repositories import users as user_repository
 from app.core.security import hash_password
 from app.core.exceptions import (
@@ -82,3 +82,76 @@ async def update_user(
     except Exception:
         await db.rollback()
         raise
+
+
+# MySQL 중복 오류(1062)의 메시지 꺼내기
+def _get_duplicate_error_message(exc: IntegrityError) -> str:
+    args = getattr(exc.orig, "args", ())
+
+    if len(args) >= 2 and args[0] == 1062:
+        return str(args[1])
+
+    return ""
+
+
+# 회원 생성 Service
+async def create_user(
+    db: AsyncSession,
+    data: UserCreate
+) -> User:
+
+    # 1. 이메일 중복 확인
+    existing_user = await user_repository.get_user_by_email(
+        db,
+        data.email
+    )
+
+    if existing_user is not None:
+        raise DuplicateEmailError()
+
+    # 2. 전화번호 중복 확인
+    existing_user = await user_repository.get_user_by_phone_number(
+        db,
+        data.phone_number
+    )
+
+    if existing_user is not None:
+        raise DuplicatePhoneNumberError()
+
+    # 3. 새 회원 만들기 (비밀번호는 해시, 권한은 PENDING)
+    user = User(
+        email=data.email,
+        hashed_password=hash_password(data.password),
+        name=data.name,
+        phone_number=data.phone_number,
+        gender=data.gender,
+        department=data.department,
+        role=Role.PENDING,
+    )
+
+    # 4. 저장하고 확정하기
+    try:
+        await user_repository.create_user(db, user)
+        await db.commit()
+
+    except IntegrityError as exc:
+        await db.rollback()
+
+        message = _get_duplicate_error_message(exc)
+
+        if message.endswith("for key 'users.email'"):
+            raise DuplicateEmailError() from exc
+
+        if message.endswith("for key 'users.phone_number'"):
+            raise DuplicatePhoneNumberError() from exc
+
+        raise
+
+    except Exception:
+        await db.rollback()
+        raise
+
+    # 5. DB가 만든 값(id, created_at) 불러오기
+    await db.refresh(user)
+
+    return user
