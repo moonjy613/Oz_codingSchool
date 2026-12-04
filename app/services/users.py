@@ -1,5 +1,5 @@
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.users import Role, User
@@ -155,3 +155,17 @@ async def create_user(
     await db.refresh(user)
 
     return user
+
+
+# ----- 삭제 (담당: 지혜) : Soft Delete -----
+async def delete_user(db: AsyncSession, user_id: int) -> None:
+    try:
+        user = await user_repository.get_user_by_id(db, user_id)
+        if user is None or not user.is_active:
+            raise UserNotFoundError  # 없는 회원 + 이미 탈퇴한 회원 → 404
+
+        await user_repository.deactivate_user(db, user)
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()  # 조회·변경 중 DB 오류가 나면 되돌린다
+        raise                # 오류는 그대로 올려 보낸다 (500)
