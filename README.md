@@ -1,8 +1,28 @@
 # AI Health Web Assignment
 
+## 개발 환경 준비
+
+저장소 루트에서 실행합니다. Python 3.13 이상, uv, Docker Desktop 또는 Docker Engine과 Docker Compose가 필요합니다. `.env.example`의 키를 참고해 로컬 `.env`에 DB 접속 설정을 준비합니다.
+
+```bash
+uv sync --locked
+docker compose up -d mysql
+docker compose ps mysql
+```
+
+`mysql` 서비스가 실행 중이고 상태가 `healthy`인지 확인합니다.
+
 ## Alembic Migration Guide
 
 이 프로젝트는 데이터베이스 마이그레이션을 위해 Alembic을 사용합니다.
+
+### 적용 상태 확인
+
+```bash
+uv run --no-sync alembic current
+uv run --no-sync alembic heads
+uv run --no-sync alembic check
+```
 
 ### 1. 마이그레이션 파일 생성 (자동 생성)
 모델(`app/models/`)이 변경된 경우 다음 명령어를 실행하여 마이그레이션 파일을 생성합니다.
@@ -11,7 +31,7 @@ uv run alembic revision --autogenerate -m "변경 내용 설명"
 ```
 
 ### 2. 데이터베이스에 반영
-생성된 마이그레이션을 데이터베이스에 적용하려면 다음 명령어를 실행합니다.
+`upgrade head`는 DB 스키마를 변경할 수 있습니다. 신규 DB를 준비하거나, 기존 DB의 접속 대상과 현재 리비전을 확인해 적용이 필요한 경우에 실행합니다.
 ```bash
 uv run alembic upgrade head
 ```
@@ -21,3 +41,29 @@ uv run alembic upgrade head
 ```bash
 uv run alembic downgrade -1
 ```
+
+## FastAPI 실행
+
+```bash
+uv run --no-sync fastapi dev app/main.py
+```
+
+기본 주소는 `http://127.0.0.1:8000`입니다. [Swagger UI](http://127.0.0.1:8000/docs)에서 API를 확인할 수 있습니다. 서버를 종료하려면 실행한 터미널에서 `Ctrl+C`를 누릅니다.
+
+## 자동화 테스트
+
+```bash
+uv run --no-sync python -B -m unittest discover -s tests -v
+```
+
+현재 테스트는 모의 DB 세션과 FastAPI 의존성 오버라이드를 사용하므로 MySQL을 기동하지 않아도 됩니다. `-B`는 바이트코드 파일 생성을 막습니다. 앱을 가져올 때 `static` 또는 `media` 디렉터리가 없으면 앱이 해당 디렉터리를 생성합니다.
+
+## 개발 환경 종료
+
+```bash
+docker compose stop mysql
+```
+
+이 명령은 MySQL 컨테이너를 중지하고 데이터 볼륨을 보존합니다.
+
+`docker compose down -v`는 DB 볼륨을 삭제하므로 사용하지 않습니다.
