@@ -335,8 +335,8 @@ uv run uvicorn app.main:app --reload
 | API | 보존된 개별 명세 | 확인된 담당자 및 이력 |
 | --- | --- | --- |
 | 생성 | [회원 생성](api_specs/user_create.md) | `wltnkwon`, 생성 API 커밋 `b57eb02`, PR #24 |
-| 목록 | [회원 목록](D5_user_list.md) | 신애(`yeon080`), GET 커밋 `654a40d`, `20519e4`, PR #23·#26 |
-| 상세 | [회원 상세](D5_user_detail.md) | 신애(`yeon080`), 공통 응답과 상세 조회, PR #23·#26 |
+| 목록 | [회원 목록](api_specs/user_list.md) | 신애(`yeon080`), GET 커밋 `654a40d`, `20519e4`, PR #23·#26 |
+| 상세 | [회원 상세](api_specs/user_detail.md) | 신애(`yeon080`), 공통 응답과 상세 조회, PR #23·#26 |
 | 수정 | [회원 수정](api_specs/user_update.md) | 지윤, PATCH 커밋 `df2b309`, PR #19 |
 | 탈퇴 | [회원 탈퇴](api_specs/user_delete.md) | 지혜, DELETE·Soft Delete 커밋 `637b596`, `dc359eb`, PR #20 |
 
