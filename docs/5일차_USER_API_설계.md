@@ -260,6 +260,8 @@ HTTP/1.1 204 No Content
 
 ## 8. 회원 생명주기와 Soft Delete
 
+공식 REQ-USER-009는 탈퇴 시 회원 관련 DB 정보의 즉시 삭제를 요구한다. 현재 구현은 `is_active=False`를 적용한다. 이 차이에 대한 팀·멘토 승인 여부는 미확정이다.
+
 ```mermaid
 flowchart TD
     Create["POST 생성: role=PENDING, is_active=true"] --> Active["활성 회원"]
@@ -332,11 +334,11 @@ uv run uvicorn app.main:app --reload
 
 | API | 보존된 개별 명세 | 확인된 담당자 및 이력 |
 | --- | --- | --- |
-| 생성 | [회원 생성](user_create.md) | `wltnkwon`, 생성 API 커밋 `b57eb02`, PR #24 |
-| 목록 | [회원 목록](../D5_user_list.md) | 신애(`yeon080`), GET 커밋 `654a40d`, `20519e4`, PR #23·#26 |
-| 상세 | [회원 상세](../D5_user_detail.md) | 신애(`yeon080`), 공통 응답과 상세 조회, PR #23·#26 |
-| 수정 | [회원 수정](user_update.md) | 지윤, PATCH 커밋 `df2b309`, PR #19 |
-| 탈퇴 | [회원 탈퇴](user_delete.md) | 지혜, DELETE·Soft Delete 커밋 `637b596`, `dc359eb`, PR #20 |
+| 생성 | [회원 생성](api_specs/user_create.md) | `wltnkwon`, 생성 API 커밋 `b57eb02`, PR #24 |
+| 목록 | [회원 목록](api_specs/user_list.md) | 신애(`yeon080`), GET 커밋 `654a40d`, `20519e4`, PR #23·#26 |
+| 상세 | [회원 상세](api_specs/user_detail.md) | 신애(`yeon080`), 공통 응답과 상세 조회, PR #23·#26 |
+| 수정 | [회원 수정](api_specs/user_update.md) | 지윤, PATCH 커밋 `df2b309`, PR #19 |
+| 탈퇴 | [회원 탈퇴](api_specs/user_delete.md) | 지혜, DELETE·Soft Delete 커밋 `637b596`, `dc359eb`, PR #20 |
 
 공통 예외 처리 PR #25와 GET 통합 PR #26의 이력이 포함된 코드를 기준으로 작성했다. 개별 문서의 초기 가정과 시험 기록은 당시 개발 이력으로 보존한다.
 

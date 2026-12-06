@@ -1,6 +1,6 @@
 # 회원 삭제 API 명세서 (user_delete)
 
-> 본 문서는 Day05 개별 API 구현 및 검증 기록입니다. 최신 계약은 [Day05 회원 관리 API 통합 명세서](d5_user_api_spec.md)를 참고해 주세요.
+> 본 문서는 Day05 개별 API 구현 및 검증 기록입니다. 최신 계약은 [Day05 회원 관리 API 통합 명세서](../5일차_USER_API_설계.md)를 참고해 주세요.
 
 - 담당: 지혜
 - 브랜치: `d5-user-delete`
