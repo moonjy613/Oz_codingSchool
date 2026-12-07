@@ -90,8 +90,22 @@ async def get_patient_medical_records(
     목록의 증상은 shorten_symptoms로 줄인다. 환자가 없으면
     PatientNotFoundError를 발생시킨다.
     """
-    # TODO [KJS] 환자별 진료기록 목록 응답을 구현해주세요
-    raise NotImplementedError("TODO [KJS]")
+    patient = await patient_repository.get_patient_by_id(db, patient_id)
+    if patient is None:
+        raise PatientNotFoundError()
+
+    records = await medical_record_repository.get_medical_records_by_patient(db, patient_id)
+    items = []
+    for record in records:
+        items.append(
+            MedicalRecordListItem(
+                id=record.id,
+                chart_number=record.chart_number,
+                symptoms=shorten_symptoms(record.symptoms),
+                created_at=record.created_at,
+            )
+        )
+    return items
 
 
 async def get_medical_record(db: AsyncSession, record_id: int) -> MedicalRecordResponse:
@@ -99,11 +113,23 @@ async def get_medical_record(db: AsyncSession, record_id: int) -> MedicalRecordR
 
     진료기록이 없으면 MedicalRecordNotFoundError를 발생시킨다.
     """
-    # TODO [KJS] 진료기록 상세 응답을 구현해주세요
-    raise NotImplementedError("TODO [KJS]")
+    record = await medical_record_repository.get_medical_record_by_id(db, record_id)
+    if record is None:
+        raise MedicalRecordNotFoundError()
+
+    image_url = await medical_record_repository.get_xray_image_url_by_record(db, record_id)
+    return MedicalRecordResponse(
+        id=record.id,
+        patient_id=record.patient_id,
+        chart_number=record.chart_number,
+        symptoms=record.symptoms,
+        xray_image_url=image_url,
+        created_at=record.created_at,
+    )
 
 
 def shorten_symptoms(symptoms: str) -> str:
     """증상이 100자를 초과하면 앞 100자와 '...'을 반환하고, 그 외에는 그대로 반환한다."""
-    # TODO [KJS] 목록용 증상 요약을 구현해주세요
-    raise NotImplementedError("TODO [KJS]")
+    if len(symptoms) > 100:
+        return symptoms[:100] + "..."
+    return symptoms
