@@ -67,8 +67,7 @@ async def get_patient_medical_records(
     db: AsyncSession = Depends(async_get_db),
 ):
     try:
-        # TODO [KJS] 서비스의 get_patient_medical_records를 호출해 결과를 돌려주세요
-        raise NotImplementedError("TODO [KJS]")
+        return await medical_record_service.get_patient_medical_records(db, patient_id)
     except PatientNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, PATIENT_NOT_FOUND)
 
@@ -81,7 +80,6 @@ async def get_patient_medical_records(
 )
 async def get_medical_record(record_id: int, db: AsyncSession = Depends(async_get_db)):
     try:
-        # TODO [KJS] 서비스의 get_medical_record를 호출해 결과를 돌려주세요
-        raise NotImplementedError("TODO [KJS]")
+        return await medical_record_service.get_medical_record(db, record_id)
     except MedicalRecordNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, MEDICAL_RECORD_NOT_FOUND)
