@@ -13,8 +13,15 @@ async def get_patient_by_id(db: AsyncSession, patient_id: int) -> Patient | None
 
 async def create_patient(db: AsyncSession, data: PatientCreate) -> Patient:
     """등록 입력의 phone_number를 모델의 phone으로 저장하고 환자를 반환한다."""
-    # TODO [JSA] 환자 등록을 구현해주세요
-    raise NotImplementedError("TODO [JSA]")
+    patient = Patient(
+        name=data.name,
+        age=data.age,
+        gender=data.gender,
+        phone=data.phone_number,
+    )
+    db.add(patient)
+    await db.flush()
+    return patient
 
 
 async def update_patient(
@@ -26,14 +33,33 @@ async def update_patient(
 
     phone_number가 입력되면 모델의 phone에 반영한다.
     """
-    # TODO [JSA] 환자 수정을 구현해주세요
-    raise NotImplementedError("TODO [JSA]")
+    updates = data.model_dump(exclude_unset=True)
+    if "phone_number" in updates:
+        updates["phone"] = updates.pop("phone_number")
+
+    for field, value in updates.items():
+        setattr(patient, field, value)
+
+    await db.flush()
+    return patient
 
 
 async def get_patients(db: AsyncSession, filters: PatientListQuery) -> list[Patient]:
     """이름 부분 일치, 성별, 나이 범위를 AND로 적용해 ID 내림차순으로 반환한다."""
-    # TODO [KJH] 환자 목록 조회를 구현해주세요
-    raise NotImplementedError("TODO [KJH]")
+    stmt = select(Patient)
+
+    if filters.name:
+        stmt = stmt.where(Patient.name.contains(filters.name.strip()))
+    if filters.gender is not None:
+        stmt = stmt.where(Patient.gender == filters.gender)
+    if filters.min_age is not None:
+        stmt = stmt.where(Patient.age >= filters.min_age)
+    if filters.max_age is not None:
+        stmt = stmt.where(Patient.age <= filters.max_age)
+
+    stmt = stmt.order_by(Patient.id.desc())
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
 
 
 async def delete_patient_with_records(db: AsyncSession, patient_id: int) -> list[str]:
