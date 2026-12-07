@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.medical_records import MedicalRecord
+from app.models.xray_images import XrayImage 
 
 
 async def get_medical_record_by_id(db: AsyncSession, record_id: int) -> MedicalRecord | None:
@@ -14,8 +15,10 @@ async def get_medical_record_by_id(db: AsyncSession, record_id: int) -> MedicalR
 
 async def chart_number_exists(db: AsyncSession, chart_number: str) -> bool:
     """같은 차트 넘버로 등록된 진료기록이 있는지 반환한다."""
-    # TODO [MJY] 차트 넘버 중복 확인을 구현해주세요
-    raise NotImplementedError("TODO [MJY]")
+    result = await db.execute(
+        select(MedicalRecord.id).where(MedicalRecord.chart_number == chart_number)
+    )
+    return result.scalar_one_or_none() is not None
 
 
 async def create_medical_record_with_image(
@@ -31,8 +34,27 @@ async def create_medical_record_with_image(
 
     이미지의 shooting_datetime은 registered_at을 사용하고 생성한 진료기록을 반환한다.
     """
-    # TODO [MJY] 진료기록과 이미지 정보 저장을 구현해주세요
-    raise NotImplementedError("TODO [MJY]")
+    # 1. 진료기록 1행
+    record = MedicalRecord(
+        patient_id=patient_id,
+        chart_number=chart_number,
+        symptoms=symptoms,
+    )
+    db.add(record)
+    await db.flush()    # INSERT를 보내서 record.id를 받는다 (아직 확정 아님)
+
+    # 2. X-ray 이미지 정보 1행 (1번의 id를 사용)
+    xray_image = XrayImage(
+        record_id=record.id,
+        uploader_id=uploader_id,
+        image_url=image_url,
+        shooting_datetime=registered_at, # 요구사항에 없는 값 -> 등록 시각 (설계 예외)
+    )
+    db.add(xray_image)
+    await db.flush()
+
+    # commit은 Service가 한다
+    return record
 
 
 async def get_medical_records_by_patient(

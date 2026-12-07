@@ -44,8 +44,14 @@ async def create_medical_record(
     db: AsyncSession = Depends(async_get_db),
 ):
     try:
-        # TODO [MJY] 서비스의 create_medical_record를 호출해 결과를 돌려주세요
-        raise NotImplementedError("TODO [MJY]")
+                return await medical_record_service.create_medical_record(
+            db,
+            patient_id=patient_id,
+            chart_number=chart_number,
+            symptoms=symptoms,
+            xray_image=xray_image,
+            uploader_id=uploader_id,
+        )
     except PatientNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, PATIENT_NOT_FOUND)
     except UserNotFoundError:
