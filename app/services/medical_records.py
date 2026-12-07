@@ -1,3 +1,4 @@
+from datetime import datetime
 from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,8 +33,52 @@ async def create_medical_record(
     확인에 실패하면 순서에 따라 PatientNotFoundError, UserNotFoundError,
     DuplicateChartNumberError, InvalidImageExtensionError를 발생시킨다.
     """
-    # TODO [MJY] 진료기록 등록을 구현해주세요
-    raise NotImplementedError("TODO [MJY]")
+        # ① 환자 확인
+    patient = await patient_repository.get_patient_by_id(db, patient_id)
+    if patient is None:
+        raise PatientNotFoundError()
+
+    # ② 업로더 확인 (Day05 정책: 탈퇴 회원은 없는 회원으로 취급)
+    uploader = await user_repository.get_user_by_id(db, uploader_id)
+    if uploader is None or not uploader.is_active:
+        raise UserNotFoundError()
+
+    # ③ 차트 넘버 중복 확인 (앞뒤 공백 제거 후)
+    chart_number = chart_number.strip()
+    if await medical_record_repository.chart_number_exists(db, chart_number):
+        raise DuplicateChartNumberError()
+
+    # ④ 파일 저장 (확장자가 틀리면 여기서 InvalidImageExtensionError, 파일은 안 생김)
+    image_url = await save_xray_image(xray_image)
+
+    # ⑤ DB 저장 + 확정. 실패하면 DB도 파일도 되돌린다
+    try:
+        record = await medical_record_repository.create_medical_record_with_image(
+            db,
+            patient_id=patient_id,
+            chart_number=chart_number,
+            symptoms=symptoms.strip(),
+            image_url=image_url,
+            uploader_id=uploader_id,
+            registered_at=datetime.now(),
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        delete_xray_images([image_url])
+        raise
+
+    # DB가 만든 created_at 읽어 오기
+    await db.refresh(record)
+
+    return MedicalRecordResponse(
+        id=record.id,
+        patient_id=record.patient_id,
+        chart_number=record.chart_number,
+        symptoms=record.symptoms,
+        xray_image_url=image_url,
+        created_at=record.created_at,
+    )
 
 
 async def get_patient_medical_records(
