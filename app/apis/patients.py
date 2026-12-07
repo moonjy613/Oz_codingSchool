@@ -41,9 +41,7 @@ async def get_patients(
     filters: Annotated[PatientListQuery, Query()],
     db: AsyncSession = Depends(async_get_db),
 ):
-    # TODO [KJH] 서비스의 get_patients를 호출해 결과를 돌려주세요
-    raise NotImplementedError("TODO [KJH]")
-
+    return await patient_service.get_patients(db, filters)
 
 @router.get(
     "/{patient_id}",
@@ -53,8 +51,7 @@ async def get_patients(
 )
 async def get_patient(patient_id: int, db: AsyncSession = Depends(async_get_db)):
     try:
-        # TODO [KJH] 서비스의 get_patient를 호출해 결과를 돌려주세요
-        raise NotImplementedError("TODO [KJH]")
+        return await patient_service.get_patient(db, patient_id)
     except PatientNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, PATIENT_NOT_FOUND)
 

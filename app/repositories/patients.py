@@ -32,8 +32,20 @@ async def update_patient(
 
 async def get_patients(db: AsyncSession, filters: PatientListQuery) -> list[Patient]:
     """이름 부분 일치, 성별, 나이 범위를 AND로 적용해 ID 내림차순으로 반환한다."""
-    # TODO [KJH] 환자 목록 조회를 구현해주세요
-    raise NotImplementedError("TODO [KJH]")
+    stmt = select(Patient)
+
+    if filters.name:
+        stmt = stmt.where(Patient.name.contains(filters.name.strip()))
+    if filters.gender is not None:
+        stmt = stmt.where(Patient.gender == filters.gender)
+    if filters.min_age is not None:
+        stmt = stmt.where(Patient.age >= filters.min_age)
+    if filters.max_age is not None:
+        stmt = stmt.where(Patient.age <= filters.max_age)
+
+    stmt = stmt.order_by(Patient.id.desc())
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
 
 
 async def delete_patient_with_records(db: AsyncSession, patient_id: int) -> list[str]:

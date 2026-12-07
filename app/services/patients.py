@@ -23,14 +23,15 @@ async def update_patient(db: AsyncSession, patient_id: int, data: PatientUpdate)
 
 async def get_patients(db: AsyncSession, filters: PatientListQuery) -> list[Patient]:
     """검색 조건에 맞는 환자 목록을 반환하고, 일치하는 환자가 없으면 빈 목록을 반환한다."""
-    # TODO [KJH] 환자 목록 조회를 구현해주세요
-    raise NotImplementedError("TODO [KJH]")
+    return await patient_repository.get_patients(db, filters)
 
 
 async def get_patient(db: AsyncSession, patient_id: int) -> Patient:
     """환자 ID로 조회해 반환하고, 없으면 PatientNotFoundError를 발생시킨다."""
-    # TODO [KJH] 환자 상세 조회를 구현해주세요
-    raise NotImplementedError("TODO [KJH]")
+    patient = await patient_repository.get_patient_by_id(db, patient_id)
+    if patient is None:
+        raise PatientNotFoundError()
+    return patient
 
 
 async def delete_patient(db: AsyncSession, patient_id: int) -> None:
