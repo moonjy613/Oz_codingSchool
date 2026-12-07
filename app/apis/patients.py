@@ -27,8 +27,7 @@ PATIENT_NOT_FOUND = "환자를 찾을 수 없습니다."
     summary="환자 등록",
 )
 async def create_patient(data: PatientCreate, db: AsyncSession = Depends(async_get_db)):
-    # TODO [JSA] 서비스의 create_patient를 호출해 결과를 돌려주세요
-    raise NotImplementedError("TODO [JSA]")
+    return await patient_service.create_patient(db, data)
 
 
 @router.get(
@@ -68,8 +67,7 @@ async def update_patient(
     db: AsyncSession = Depends(async_get_db),
 ):
     try:
-        # TODO [JSA] 서비스의 update_patient를 호출해 결과를 돌려주세요
-        raise NotImplementedError("TODO [JSA]")
+        return await patient_service.update_patient(db, patient_id, data)
     except PatientNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, PATIENT_NOT_FOUND)
 
