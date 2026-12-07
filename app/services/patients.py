@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import PatientNotFoundError
+from app.core.files import delete_xray_images
 from app.models.patients import Patient
 from app.repositories import patients as patient_repository
 from app.schemas.patients import PatientCreate, PatientListQuery, PatientUpdate
@@ -39,5 +40,18 @@ async def delete_patient(db: AsyncSession, patient_id: int) -> None:
 
     해당 환자가 없으면 PatientNotFoundError를 발생시킨다.
     """
-    # TODO [MJY] 환자 삭제를 구현해주세요
-    raise NotImplementedError("TODO [MJY]")
+    # 1. 없는 환자면 404
+    patient = await patient_repository.get_patient_by_id(db, patient_id)
+    if patient is None:
+        raise PatientNotFoundError()
+
+    # 2. DB 삭제 + 확정. 실패하면 전부 되돌린다 (파일은 아직 안 건드림)
+    try:
+        image_urls = await patient_repository.delete_patient_with_records(db, patient_id)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    # 3. DB 확정이 끝난 뒤에 실제 이미지 파일 삭제
+    delete_xray_images(image_urls)

@@ -82,8 +82,7 @@ async def update_patient(
 )
 async def delete_patient(patient_id: int, db: AsyncSession = Depends(async_get_db)):
     try:
-        # TODO [MJY] 서비스의 delete_patient를 호출해주세요
-        raise NotImplementedError("TODO [MJY]")
+        await patient_service.delete_patient(db, patient_id)
     except PatientNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, PATIENT_NOT_FOUND)
 

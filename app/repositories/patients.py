@@ -1,8 +1,11 @@
 from sqlalchemy import select
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.medical_records import MedicalRecord
 from app.models.patients import Patient
 from app.schemas.patients import PatientCreate, PatientListQuery, PatientUpdate
+from app.models.xray_images import XrayImage
 
 
 async def get_patient_by_id(db: AsyncSession, patient_id: int) -> Patient | None:
@@ -54,5 +57,19 @@ async def delete_patient_with_records(db: AsyncSession, patient_id: int) -> list
     한 트랜잭션에서 xray_images, medical_records, patients 순서로 삭제한다.
     ai_analysis_results는 DB의 CASCADE로 삭제된다.
     """
-    # TODO [MJY] 환자와 연관 데이터 삭제를 구현해주세요
-    raise NotImplementedError("TODO [MJY]")
+        # 이 환자의 진료기록 id들 (아래 쿼리 안에서 조건으로만 쓰는 SELECT)
+    record_ids = select(MedicalRecord.id).where(MedicalRecord.patient_id == patient_id)
+
+    # 1. 지울 이미지 주소를 먼저 모아 둔다 (행을 지우면 주소를 알 수 없음)
+    result = await db.execute(
+        select(XrayImage.image_url).where(XrayImage.record_id.in_(record_ids))
+    )
+    image_urls = list(result.scalars().all())
+
+    # 2. 손자 → 자식 → 부모 순서로 삭제 (ai_analysis_results는 DB CASCADE)
+    await db.execute(delete(XrayImage).where(XrayImage.record_id.in_(record_ids)))
+    await db.execute(delete(MedicalRecord).where(MedicalRecord.patient_id == patient_id))
+    await db.execute(delete(Patient).where(Patient.id == patient_id))
+
+    # commit은 Service가 한다
+    return image_urls
