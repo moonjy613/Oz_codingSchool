@@ -9,8 +9,14 @@ from app.schemas.patients import PatientCreate, PatientListQuery, PatientUpdate
 
 async def create_patient(db: AsyncSession, data: PatientCreate) -> Patient:
     """등록 입력을 저장하고 커밋한 뒤 DB에서 갱신한 환자를 반환한다."""
-    # TODO [JSA] 환자 등록을 구현해주세요
-    raise NotImplementedError("TODO [JSA]")
+    try:
+        patient = await patient_repository.create_patient(db, data)
+        await db.commit()
+        await db.refresh(patient)
+        return patient
+    except Exception:
+        await db.rollback()
+        raise
 
 
 async def update_patient(db: AsyncSession, patient_id: int, data: PatientUpdate) -> Patient:
@@ -18,8 +24,18 @@ async def update_patient(db: AsyncSession, patient_id: int, data: PatientUpdate)
 
     해당 환자가 없으면 PatientNotFoundError를 발생시킨다.
     """
-    # TODO [JSA] 환자 수정을 구현해주세요
-    raise NotImplementedError("TODO [JSA]")
+    try:
+        patient = await patient_repository.get_patient_by_id(db, patient_id)
+        if patient is None:
+            raise PatientNotFoundError()
+
+        await patient_repository.update_patient(db, patient, data)
+        await db.commit()
+        await db.refresh(patient)
+        return patient
+    except Exception:
+        await db.rollback()
+        raise
 
 
 async def get_patients(db: AsyncSession, filters: PatientListQuery) -> list[Patient]:
