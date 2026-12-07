@@ -1,0 +1,46 @@
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.patients import Patient
+from app.schemas.patients import PatientCreate, PatientListQuery, PatientUpdate
+
+
+async def get_patient_by_id(db: AsyncSession, patient_id: int) -> Patient | None:
+    """환자 ID로 조회해 환자를 반환하고, 없으면 None을 반환한다."""
+    result = await db.execute(select(Patient).where(Patient.id == patient_id))
+    return result.scalar_one_or_none()
+
+
+async def create_patient(db: AsyncSession, data: PatientCreate) -> Patient:
+    """등록 입력의 phone_number를 모델의 phone으로 저장하고 환자를 반환한다."""
+    # TODO [JSA] 환자 등록을 구현해주세요
+    raise NotImplementedError("TODO [JSA]")
+
+
+async def update_patient(
+    db: AsyncSession,
+    patient: Patient,
+    data: PatientUpdate,
+) -> Patient:
+    """환자에 exclude_unset으로 추출한 입력 필드만 반영하고 반환한다.
+
+    phone_number가 입력되면 모델의 phone에 반영한다.
+    """
+    # TODO [JSA] 환자 수정을 구현해주세요
+    raise NotImplementedError("TODO [JSA]")
+
+
+async def get_patients(db: AsyncSession, filters: PatientListQuery) -> list[Patient]:
+    """이름 부분 일치, 성별, 나이 범위를 AND로 적용해 ID 내림차순으로 반환한다."""
+    # TODO [KJH] 환자 목록 조회를 구현해주세요
+    raise NotImplementedError("TODO [KJH]")
+
+
+async def delete_patient_with_records(db: AsyncSession, patient_id: int) -> list[str]:
+    """환자 ID에 해당하는 이미지 주소를 모아 반환하고 관련 행을 삭제한다.
+
+    한 트랜잭션에서 xray_images, medical_records, patients 순서로 삭제한다.
+    ai_analysis_results는 DB의 CASCADE로 삭제된다.
+    """
+    # TODO [MJY] 환자와 연관 데이터 삭제를 구현해주세요
+    raise NotImplementedError("TODO [MJY]")

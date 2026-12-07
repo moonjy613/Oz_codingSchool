@@ -11,3 +11,19 @@ class UserDeletionConflictError(Exception):
 
 class DuplicatePhoneNumberError(Exception):
     pass
+
+
+class PatientNotFoundError(Exception):
+    pass
+
+
+class MedicalRecordNotFoundError(Exception):
+    pass
+
+
+class DuplicateChartNumberError(Exception):
+    pass
+
+
+class InvalidImageExtensionError(Exception):
+    pass
