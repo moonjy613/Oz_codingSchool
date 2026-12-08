@@ -99,10 +99,14 @@ async def get_medical_record(record_id: int, db: AsyncSession = Depends(async_ge
 @router.post("/medical-records/{record_id}/predict", response_model=AIAnalysisResponse,
              status_code=status.HTTP_200_OK, summary="AI 폐렴 예측 실행")
 async def predict_pneumonia(record_id: int, db: AsyncSession = Depends(async_get_db)):
-    # TODO [JSA] ai_analysis_service.predict 호출
+    try:
+        return await ai_analysis_service.predict(db, record_id)
     #   MedicalRecordNotFoundError → 404 MEDICAL_RECORD_NOT_FOUND
+    except MedicalRecordNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MEDICAL_RECORD_NOT_FOUND)
     #   XrayImageNotFoundError → 404 XRAY_IMAGE_NOT_FOUND
-    raise NotImplementedError("TODO [JSA] predict_pneumonia")
+    except XrayImageNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, XRAY_IMAGE_NOT_FOUND)
 
 @router.get("/medical-records/{record_id}/analyses", response_model=list[AIAnalysisResponse],
             status_code=status.HTTP_200_OK, summary="AI 예측 결과 목록 조회")
