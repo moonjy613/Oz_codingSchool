@@ -72,7 +72,7 @@ GET /api/v1/medical-records/3/analyses
 []
 ```
 
-같은 진료기록을 같은 모델로 여러 번 예측해도 예측 실행 API가 저장된 결과를 재사용하므로 목록에는 1개만 있다.
+같은 진료기록을 같은 모델로 다시 예측 요청하면 예측 실행 API가 저장된 결과를 재사용한다.
 모델(`ai_model`)이 바뀌면 모델별로 결과가 쌓여 여러 개가 된다.
 
 ## 5. 오류 응답
@@ -80,7 +80,7 @@ GET /api/v1/medical-records/3/analyses
 | HTTP 상태 | 조건 | 응답 본문 |
 | --- | --- | --- |
 | 404 | 진료기록이 없음 | `{"detail": "진료기록을 찾을 수 없습니다."}` |
-| 422 | `record_id`가 정수가 아님(예: `abc`) | Day05 공통 형식: `type`, `loc`, `msg`를 담은 오류 배열, `loc`는 `["path", "record_id"]` |
+| 422 | `record_id`가 정수가 아님(예: `abc`) | Day05 공통 형식: `type`, `loc`, `msg`를 담은 오류 배열, `loc`는 `["path", "<redacted>"]` |
 | 500 | 예상하지 못한 서버·DB 오류 | `{"detail": "서버 내부 오류가 발생했습니다."}` |
 
 ## 6. Swagger 확인
@@ -91,7 +91,7 @@ GET /api/v1/medical-records/3/analyses
 | --- | --- | --- | --- | --- |
 | A1 | 예측하기 전 진료기록의 `record_id` | `200`, `[]` | 통과 | 8ms |
 | A2 | 없는 `record_id` (`999999`) | `404`, `진료기록을 찾을 수 없습니다.` | 통과 | 7ms |
-| A3 | `record_id`에 `abc` | `422` | 통과 | 5ms |
+| A3 | `record_id`에 `abc` | `422`, `loc`가 `["path", "<redacted>"]` | 통과 | 5ms |
 | A4 | 예측 실행 후 같은 `record_id` | `200`, 1개, `heatmap_url`이 `null`, `ai_model`이 `SimpleCNN-baseline-v1` | 미실시 (예측 실행 병합 후 확인) | - |
 | A5 | 같은 기록을 한 번 더 예측 실행한 뒤 조회 | 여전히 1개, `id`·`created_at` 변화 없음 | 미실시(예측 실행 병합 후 확인) | - |
 | A6 | FN 예시(`train_1597.png`) 진료기록 예측 후 조회 | `is_pneumonia`가 `false` (실제는 폐렴) | 미실시(예측 실행 병합 후 확인) | - |
@@ -106,4 +106,4 @@ GET /api/v1/medical-records/3/analyses
 - 히트맵 미구현: `heatmap_url`은 항상 `null`이다.
 - 동시 요청 중복: DB에 (`record_id`, `ai_model`) 유일 제약이 없어 예측 버튼을 동시에 두 번 누르면 같은 모델 결과가 2개 저장되어 목록에 2개가 보일 수 있다.
 - 페이지네이션 없음: 요구사항에 없다.
-- 응답 시간(NFR-PRED-002, 3초 이내): - 응답 시간(NFR-PRED-002, 3초 이내): 6장 표 기준 최대 15 ms로 충족.
+- - 응답 시간(NFR-PRED-002, 3초 이내): A1~A3에서 최대 8 ms. A4~A6은 예측 실행 병합 후 확인.
