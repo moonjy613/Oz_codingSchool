@@ -53,7 +53,11 @@ async def predict(db: AsyncSession, record_id: int) -> AIAnalysisResponse:
 
 async def list_by_record(db: AsyncSession, record_id: int) -> list[AIAnalysisResponse]:
     """진료기록의 예측 결과 목록(최신순). 결과가 없으면 []."""
-    # TODO [KJS]
     # 1. 진료기록이 없으면 MedicalRecordNotFoundError
+    record = await medical_record_repository.get_medical_record_by_id(db, record_id)
+    if record is None:
+        raise MedicalRecordNotFoundError()
+
     # 2. ai_analysis_repository.list_by_record → 각각 AIAnalysisResponse.model_validate로 변환해 반환
-    raise NotImplementedError("TODO [KJS] list_by_record")
+    results = await ai_analysis_repository.list_by_record(db, record_id)
+    return [AIAnalysisResponse.model_validate(result) for result in results]
