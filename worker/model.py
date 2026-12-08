@@ -54,12 +54,27 @@ def get_model() -> SimpleCNN:
 
 def predict_image(image_path: str | Path) -> tuple[bool, float]:
     """X-ray 이미지 경로를 받아 (폐렴 여부, confidence 0~100 소수 둘째 자리)를 반환한다."""
-    # TODO [KJH] 아래 순서대로 채우기
-    # 1. Image.open(image_path).convert("L")로 흑백 이미지 열기
-    # 2. TRANSFORM 적용 후 unsqueeze(0)로 배치 차원 추가 → 모양 (1, 1, 128, 128)
-    # 3. model = get_model(), torch.no_grad() 안에서 model(x) 실행 → 점수 2개
-    # 4. torch.softmax(점수, dim=1)로 확률 2개로 바꾸기
-    # 5. 더 큰 쪽 번호가 PNEUMONIA_INDEX(1)이면 is_pneumonia = True
-    # 6. confidence = 예측한 쪽 확률 × 100, round(..., 2)
-    # 7. return is_pneumonia, confidence
-    raise NotImplementedError("TODO [KJH] predict_image")
+    # 1. 흑백 이미지 열기 (with: 다 쓰면 파일을 자동으로 닫음)
+    with Image.open(image_path) as image:
+        gray = image.convert("L")
+
+    # 2. 학습 때와 똑같이 변환 → (1, 128, 128), 맨 앞에 "사진 1장" 차원 추가 → (1, 1, 128, 128)
+    x = TRANSFORM(gray).unsqueeze(0)
+
+    # 3. 메모리에 올려 둔 모델로 점수 2개 받기 (no_grad: 학습이 아니라 기울기 계산 생략 → 빠름)
+    model = get_model()
+    with torch.no_grad():
+        scores = model(x)                          # 예: [[-1.2, 1.7]]
+
+    # 4. 점수 2개 → 합이 1인 확률 2개
+    probs = torch.softmax(scores, dim=1)[0]        # 예: [0.052, 0.948]
+
+    # 5. 더 큰 쪽 번호가 1(폐렴)이면 True
+    predicted = int(torch.argmax(probs).item())
+    is_pneumonia = predicted == PNEUMONIA_INDEX
+
+    # 6. 예측한 쪽 확률 x 100, 소수 둘째 자리 (0.948 → 94.8)
+    confidence = round(float(probs[predicted].item()) * 100, 2)
+
+    # 7. 결과 돌려주기
+    return is_pneumonia, confidence
