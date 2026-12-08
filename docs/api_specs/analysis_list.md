@@ -92,9 +92,9 @@ GET /api/v1/medical-records/3/analyses
 | A1 | 예측하기 전 진료기록의 `record_id` | `200`, `[]` | 통과 | 8ms |
 | A2 | 없는 `record_id` (`999999`) | `404`, `진료기록을 찾을 수 없습니다.` | 통과 | 7ms |
 | A3 | `record_id`에 `abc` | `422`, `loc`가 `["path", "<redacted>"]` | 통과 | 5ms |
-| A4 | 예측 실행 후 같은 `record_id` | `200`, 1개, `heatmap_url`이 `null`, `ai_model`이 `SimpleCNN-baseline-v1` | 미실시 (예측 실행 병합 후 확인) | - |
-| A5 | 같은 기록을 한 번 더 예측 실행한 뒤 조회 | 여전히 1개, `id`·`created_at` 변화 없음 | 미실시(예측 실행 병합 후 확인) | - |
-| A6 | FN 예시(`train_1597.png`) 진료기록 예측 후 조회 | `is_pneumonia`가 `false` (실제는 폐렴) | 미실시(예측 실행 병합 후 확인) | - |
+| A4 | 예측 실행 후 같은 `record_id` (`6`) | `200`, 1개, `heatmap_url`이 `null`, `ai_model`이 `SimpleCNN-baseline-v1` | 통과 (day07 병합 상태, curl, 팀장 확인) | 26ms |
+| A5 | 같은 기록을 한 번 더 예측 실행한 뒤 조회 | 여전히 1개, `id`·`created_at` 변화 없음 | 통과 (record 6 예측 2회 후 `id` `1`, `created_at` `2026-12-08T08:36:06` 그대로) | 26ms |
+| A6 | FN 예시(`train_1597.png`) 진료기록 예측 후 조회 | `is_pneumonia`가 `false` (실제는 폐렴) | 시간 관계상 API로는 미실시 (함수 단위로 `(False, 79.37)` 확인, PR #39 리뷰) | - |
 
 응답 시간은 브라우저 개발자 도구 Network 탭의 Time 값이다 (Swagger에 Request duration 표시 설정이 꺼져 있음).
 
@@ -106,4 +106,4 @@ GET /api/v1/medical-records/3/analyses
 - 히트맵 미구현: `heatmap_url`은 항상 `null`이다.
 - 동시 요청 중복: DB에 (`record_id`, `ai_model`) 유일 제약이 없어 예측 버튼을 동시에 두 번 누르면 같은 모델 결과가 2개 저장되어 목록에 2개가 보일 수 있다.
 - 페이지네이션 없음: 요구사항에 없다.
-- - 응답 시간(NFR-PRED-002, 3초 이내): A1~A3에서 최대 8 ms. A4~A6은 예측 실행 병합 후 확인.
+- 응답 시간(NFR-PRED-002, 3초 이내): A1~A3에서 최대 8 ms, A4·A5 26 ms.

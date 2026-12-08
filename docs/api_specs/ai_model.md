@@ -113,5 +113,5 @@ uv run --no-sync python -c "from worker.model import predict_image; print(predic
 | 반환 모양 | `(bool, float)`, confidence 0~100 소수 둘째 자리 |
 | 같은 사진 두 번 | 결과가 똑같음 (`eval()` + 같은 전처리) |
 | 다른 크기·형식 (1000×800 흑백, 224×224 컬러, PNG, JPG) | 모두 128×128로 바뀌어 정상 예측 |
-| 예측 1번 시간 (모델을 올린 뒤) | 수 ms 수준 → NFR-PRED-002(3초) 여유 |
+| 예측 1번 시간 (모델을 올린 뒤) | 모델 적재 후 단일 추론은 수 ms 수준. DB 조회·저장과 응답 처리를 포함한 API 전체 응답 시간은 통합 후 측정 (설계서 9절: 새 예측 0.019초) |
 | 자동 테스트 | `uv run --no-sync python -B -m unittest discover -s tests -v` 전부 OK |
