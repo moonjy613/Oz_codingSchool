@@ -107,6 +107,7 @@ async def predict_pneumonia(record_id: int, db: AsyncSession = Depends(async_get
 @router.get("/medical-records/{record_id}/analyses", response_model=list[AIAnalysisResponse],
             status_code=status.HTTP_200_OK, summary="AI 예측 결과 목록 조회")
 async def get_record_analyses(record_id: int, db: AsyncSession = Depends(async_get_db)):
-    # TODO [KJS] ai_analysis_service.list_by_record 호출
-    #   MedicalRecordNotFoundError → 404 MEDICAL_RECORD_NOT_FOUND
-    raise NotImplementedError("TODO [KJS] get_record_analyses")
+    try:
+        return await ai_analysis_service.list_by_record(db, record_id)
+    except MedicalRecordNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MEDICAL_RECORD_NOT_FOUND)

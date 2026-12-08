@@ -19,5 +19,9 @@ async def create_analysis(db: AsyncSession, record_id: int, is_pneumonia: bool,
 
 async def list_by_record(db: AsyncSession, record_id: int) -> list[AIAnalysisResult]:
     """진료기록의 결과를 최신순(created_at 내림차순, 같으면 id 내림차순)으로."""
-    # TODO [KJS]
-    raise NotImplementedError("TODO [KJS] list_by_record")
+    result = await db.execute(
+        select(AIAnalysisResult)
+        .where(AIAnalysisResult.record_id == record_id)
+        .order_by(AIAnalysisResult.created_at.desc(), AIAnalysisResult.id.desc())
+    )
+    return list(result.scalars().all())
