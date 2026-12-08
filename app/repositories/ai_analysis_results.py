@@ -6,15 +6,31 @@ from app.models.ai_analysis_results import AIAnalysisResult
 
 async def get_by_record_and_model(db: AsyncSession, record_id: int, ai_model: str) -> AIAnalysisResult | None:
     """record_id와 ai_model이 둘 다 같은 결과 1개 (없으면 None)."""
-    # TODO [JSA]
-    raise NotImplementedError("TODO [JSA] get_by_record_and_model")
+    result = await db.execute(
+        select(AIAnalysisResult)
+        .where(
+            AIAnalysisResult.record_id == record_id,
+            AIAnalysisResult.ai_model == ai_model,
+        )
+        .order_by(AIAnalysisResult.id)
+        .limit(1)
+    )
+    return result.scalars().first()
 
 
 async def create_analysis(db: AsyncSession, record_id: int, is_pneumonia: bool,
                           confidence: float, heatmap_url: str, ai_model: str) -> AIAnalysisResult:
     """결과를 add + flush하고 반환한다. commit은 service에서 한다."""
-    # TODO [JSA]
-    raise NotImplementedError("TODO [JSA] create_analysis")
+    analysis = AIAnalysisResult(
+        record_id=record_id,
+        is_pneumonia=is_pneumonia,
+        confidence=confidence,
+        heatmap_url=heatmap_url,
+        ai_model=ai_model,
+    )
+    db.add(analysis)
+    await db.flush()    # INSERT를 보내 id를 받는다 (아직 확정 아님)
+    return analysis
 
 
 async def list_by_record(db: AsyncSession, record_id: int) -> list[AIAnalysisResult]:
