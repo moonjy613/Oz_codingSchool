@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -17,7 +18,16 @@ from app.core.exception_handlers import (
 )
 
 
-app = FastAPI()
+from worker import model
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    model.load_model()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 app.add_exception_handler(RequestValidationError, handle_request_validation_error)
 app.add_middleware(InternalServerErrorMiddleware)
 

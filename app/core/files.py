@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi import UploadFile
 
-from app.core.exceptions import InvalidImageExtensionError
+from app.core.exceptions import InvalidImageExtensionError, XrayImageNotFoundError
 
 
 # app/core/files.py → app/core → app → 프로젝트 폴더(team1)
@@ -45,3 +45,13 @@ def delete_xray_images(image_urls: list[str]) -> None:
         file_name = Path(image_url).name
         (XRAY_DIR / file_name).unlink(missing_ok=True)
     
+
+
+def xray_path_from_url(image_url: str) -> Path:
+    """DB의 /media/xray-images/<파일명> 주소를 실제 파일 경로로 바꾼다. 파일 존재 여부는 확인하지 않는다."""
+    # 파일 이름만 꺼내 XRAY_DIR 안의 경로로 만든다 (delete_xray_images와 같은 방식, 폴더 밖 접근 방지)
+    file_name = Path(image_url.removeprefix(XRAY_URL_PREFIX)).name
+    path = XRAY_DIR / file_name
+    if file_name in {"", ".."} or path.resolve().parent != XRAY_DIR.resolve():
+        raise XrayImageNotFoundError()
+    return path

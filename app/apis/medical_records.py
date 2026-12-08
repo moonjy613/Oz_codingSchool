@@ -8,8 +8,11 @@ from app.core.exceptions import (
     MedicalRecordNotFoundError,
     PatientNotFoundError,
     UserNotFoundError,
+    XrayImageNotFoundError,
 )
+from app.schemas.ai_analysis_results import AIAnalysisResponse
 from app.schemas.medical_records import MedicalRecordListItem, MedicalRecordResponse
+from app.services import ai_analysis_results as ai_analysis_service
 from app.services import medical_records as medical_record_service
 
 
@@ -20,6 +23,8 @@ MEDICAL_RECORD_NOT_FOUND = "진료기록을 찾을 수 없습니다."
 USER_NOT_FOUND = "회원을 찾을 수 없습니다."
 CHART_NUMBER_ALREADY_USED = "이미 등록된 차트 넘버입니다."
 INVALID_IMAGE_EXTENSION = "png, jpg, jpeg 이미지만 업로드할 수 있습니다."
+
+XRAY_IMAGE_NOT_FOUND = "X-ray 이미지를 찾을 수 없습니다."
 
 
 @router.post(
@@ -87,5 +92,26 @@ async def get_patient_medical_records(
 async def get_medical_record(record_id: int, db: AsyncSession = Depends(async_get_db)):
     try:
         return await medical_record_service.get_medical_record(db, record_id)
+    except MedicalRecordNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MEDICAL_RECORD_NOT_FOUND)
+
+
+@router.post("/medical-records/{record_id}/predict", response_model=AIAnalysisResponse,
+             status_code=status.HTTP_200_OK, summary="AI 폐렴 예측 실행")
+async def predict_pneumonia(record_id: int, db: AsyncSession = Depends(async_get_db)):
+    try:
+        return await ai_analysis_service.predict(db, record_id)
+    #   MedicalRecordNotFoundError → 404 MEDICAL_RECORD_NOT_FOUND
+    except MedicalRecordNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MEDICAL_RECORD_NOT_FOUND)
+    #   XrayImageNotFoundError → 404 XRAY_IMAGE_NOT_FOUND
+    except XrayImageNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, XRAY_IMAGE_NOT_FOUND)
+
+@router.get("/medical-records/{record_id}/analyses", response_model=list[AIAnalysisResponse],
+            status_code=status.HTTP_200_OK, summary="AI 예측 결과 목록 조회")
+async def get_record_analyses(record_id: int, db: AsyncSession = Depends(async_get_db)):
+    try:
+        return await ai_analysis_service.list_by_record(db, record_id)
     except MedicalRecordNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, MEDICAL_RECORD_NOT_FOUND)

@@ -9,8 +9,11 @@ dependencies = [
     "asyncmy>=0.2.11",
     "cryptography>=46.0.6",
     "fastapi[standard]>=0.135.3",
+    "pillow>=13.0.0",
     "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.13.1",
     "sqlalchemy[asyncio]>=2.0.49",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
     "uuid6>=2025.0.1",
 ]
