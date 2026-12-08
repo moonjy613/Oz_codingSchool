@@ -58,16 +58,17 @@ POST /api/v1/medical-records/2/predict
 | `ai_model` | string | 사용한 모델 이름 |
 | `created_at` | datetime 문자열 | 예측 수행 일시 |
 
-<!-- TODO [MJY] predict_image 병합 후 실제 응답으로 교체 -->
+실제 응답 (2026-12-08, record 6, `train_0002.png` 정상 사진):
+
 ```json
 {
   "id": 1,
-  "record_id": 2,
+  "record_id": 6,
   "is_pneumonia": false,
-  "confidence": 99.93,
+  "confidence": 92.51,
   "heatmap_url": null,
   "ai_model": "SimpleCNN-baseline-v1",
-  "created_at": "2026-12-08T17:00:00"
+  "created_at": "2026-12-08T08:36:06"
 }
 ```
 
@@ -93,10 +94,10 @@ POST /api/v1/medical-records/2/predict
 | P1 | 없는 `record_id` (`999999`) | `404`, `진료기록을 찾을 수 없습니다.` | 통과 |
 | P2 | X-ray가 있는 `record_id` (`2`), `predict_image` 병합 전 | `500` (`predict_image`가 아직 `NotImplementedError`) | 통과 (병합 전 중간 확인) |
 | P3 | `record_id`에 `abc` (Swagger 화면이 정수만 허용해서 curl로 확인: `curl -i -X POST http://127.0.0.1:8000/api/v1/medical-records/abc/predict`) | `422`, `int_parsing` | 통과 (`loc`는 `["path", "<redacted>"]`) |
-| P4 | X-ray가 있는 `record_id`, `predict_image` 병합 후 | `200`, `heatmap_url`이 `null`, `confidence` 0~100, `ai_model`이 `SimpleCNN-baseline-v1` | 미실시 (KJH 병합 후) |
-| P5 | P4와 같은 `record_id`로 다시 호출 | `200`, `id`·`created_at`이 P4와 같음 | 미실시 (KJH 병합 후) |
-| P6 | 정상 사진(`train_1091.png`)과 폐렴 사진(`train_3275.png`)으로 각각 등록한 진료기록 | 각각 `false`, `true` | 미실시 (KJH 병합 후) |
-| P7 | P4의 Request duration | 3000 ms 미만 (NFR-PRED-002) | 미실시 (KJH 병합 후) |
+| P4 | `record_id` `6` (정상 사진 `train_0002.png`), `predict_image` 병합 후 | `200`, `is_pneumonia` `false`, `confidence` `92.51`(사전 계산값), `heatmap_url` `null`, `ai_model` `SimpleCNN-baseline-v1` | 통과 (값 모두 일치) |
+| P5 | P4와 같은 `record_id`(`6`)로 다시 호출 (curl) | `200`, `id`·`created_at`이 P4와 같음 | 통과 (`id` `1`, `created_at` `2026-12-08T08:36:06` 동일, 0.017초) |
+| P6 | 정상 사진과 폐렴 사진(`train_3275.png`)으로 각각 등록한 진료기록 | 각각 `false`, `true` | 정상 사진은 P4로 확인. 폐렴 사진은 시간 관계상 미실시 (PR #39 리뷰에서 함수 단위로 `(True, 100.0)` 확인) |
+| P7 | 응답 시간 (Swagger 기본 화면에 표시되지 않아 curl `%{time_total}`로 측정) | 3000 ms 미만 (NFR-PRED-002) | 통과: 새 예측(`record_id` `2`) 0.019초, 저장된 결과 반환(`record_id` `6`) 0.017초 |
 
 P2는 완성 기능의 결과가 아니라, 1~5번 처리 순서를 통과해 6번(예측)까지 도달했는지 보는 중간 확인이다.
 
@@ -106,4 +107,5 @@ P2는 완성 기능의 결과가 아니라, 1~5번 처리 순서를 통과해 6�
 - 히트맵(Grad-CAM) 미구현: 요구사항에서 선택 사항이다. DB 컬럼이 `NOT NULL`이라 `""`을 저장하고 응답에서는 `null`로 바꾼다.
 - 동시 요청 중복: `(record_id, ai_model)`에 유일 제약이 없어, 같은 진료기록을 **동시에** 두 번 요청하면 결과가 2개 저장될 수 있다. 이때도 3번 조회는 가장 먼저 저장된 1개를 반환하므로 오류는 나지 않는다.
 - 모델 성능(NFR-PRED-001): Sample baseline 모델(2 epoch)을 사용하며 Recall ≥ 0.90 충족 여부는 검증하지 않았다. 자세한 내용은 `docs/api_specs/ai_model.md`.
-- 응답 시간(NFR-PRED-002, 3초 이내): P7 확인 후 갱신한다.
+- 응답 시간(NFR-PRED-002, 3초 이내): 로컬 1회 측정으로 새 예측 0.019초, 저장된 결과 반환 0.017초. 모델을 서버 시작 시 한 번만 올리기 때문에 요청에는 모델 적재 시간이 포함되지 않는다. 동시 요청이 많은 상황은 측정하지 않았다.
+- X-ray가 아닌 이미지: `record_id` `2`는 Day06에 X-ray가 아닌 임의의 png로 등록한 진료기록인데, 모델은 `is_pneumonia` `true`, `confidence` `100.0`을 반환했다. 모델은 입력이 흉부 X-ray인지 판별하지 못하므로 confidence가 높아도 결과를 그대로 믿으면 안 된다. 업로드 단계의 이미지 검증은 이번 범위에 없다.
