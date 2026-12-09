@@ -7,6 +7,7 @@
     <!-- 검색 및 필터 영역 추가 -->
     <div class="search-bar" style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
         <input type="text" id="search-name" placeholder="이름 검색" style="flex: 1; min-width: 150px;" onkeypress="if(event.key === 'Enter') pages.handleSearch()">
+        <!-- TODO [KJS] 검색 필터의 option value도 M/F로 (값이 그대로 ?gender=... 로 서버에 갑니다) -->
         <select id="filter-gender" style="width: 100px;" onchange="pages.handleSearch()">
             <option value="">성별 전체</option>
             <option value="male">남성</option>

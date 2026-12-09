@@ -57,6 +57,7 @@ const pages = {
             listBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem;">검색 결과가 없습니다.</td></tr>';
             return;
         }
+        // TODO [KJS] 아래 성별 표시: 우리 API는 성별을 'M'/'F'로 돌려줍니다. 비교 값을 맞추세요.
         listBody.innerHTML = patients.map(p => `
             <tr>
                 <td>${p.id}</td>
@@ -88,6 +89,7 @@ const pages = {
         app.innerHTML = html;
         
         // 환자 정보 표시
+        // TODO [KJS] 성별 표시: 위 목록과 같은 이유로 비교 값을 맞추세요.
         document.getElementById('patient-name').innerText = `${patient.name} (${patient.gender === 'male' ? '남성' : '여성'})`;
         document.getElementById('patient-info').innerText = `나이: ${patient.age}세 | 연락처: ${utils.formatPhoneNumber(patient.phone_number)}`;
         
@@ -154,6 +156,7 @@ const pages = {
         document.getElementById('chart-number').innerText = record.chart_number;
         document.getElementById('symptoms-text').innerText = record.symptoms;
         document.getElementById('created-at').innerText = new Date(record.created_at).toLocaleString();
+        // TODO [KJH] 진료기록 상세·X-ray 이미지·예측 결과 표가 우리 응답 필드와 맞는지 확인하세요 (app/schemas/medical_records.py, ai_analysis_results.py).
         document.getElementById('xray-img').src = record.xray_image_url;
         
         document.getElementById('predict-btn').onclick = () => this.handlePredict(recordId);
@@ -413,6 +416,8 @@ const pages = {
         formData.append('chart_number', document.getElementById('chart_number').value);
         formData.append('symptoms', document.getElementById('symptoms').value);
         formData.append('xray_image', document.getElementById('xray_image').files[0]);
+        // TODO [KJH] 우리 API는 uploader_id(form)가 필수입니다(없으면 422).
+        //            로그인 전 임시로 state.user.id(app.js의 임시 사용자)를 보내세요.
 
         try {
             await apis.createMedicalRecord(formData);
