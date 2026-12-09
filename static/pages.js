@@ -62,7 +62,7 @@ const pages = {
                 <td>${p.id}</td>
                 <td>${p.name}</td>
                 <td>${p.age}</td>
-                <td>${p.gender === 'male' ? '남성' : '여성'}</td>
+                <td>${p.gender === 'M' ? '남성' : '여성'}</td>
                 <td>${utils.formatPhoneNumber(p.phone_number)}</td>
                 <td><button onclick="navigate('/patients/${p.id}')">상세보기</button></td>
             </tr>
@@ -88,7 +88,7 @@ const pages = {
         app.innerHTML = html;
         
         // 환자 정보 표시
-        document.getElementById('patient-name').innerText = `${patient.name} (${patient.gender === 'male' ? '남성' : '여성'})`;
+        document.getElementById('patient-name').innerText = `${patient.name} (${patient.gender === 'M' ? '남성' : '여성'})`;
         document.getElementById('patient-info').innerText = `나이: ${patient.age}세 | 연락처: ${utils.formatPhoneNumber(patient.phone_number)}`;
         
         // 수정 폼 초기값 설정
@@ -154,6 +154,8 @@ const pages = {
         document.getElementById('chart-number').innerText = record.chart_number;
         document.getElementById('symptoms-text').innerText = record.symptoms;
         document.getElementById('created-at').innerText = new Date(record.created_at).toLocaleString();
+        // [KJH] 응답 필드 확인 완료: 우리 MedicalRecordResponse(id, patient_id, chart_number, symptoms, xray_image_url, created_at)와
+        //       AIAnalysisResponse(created_at, is_pneumonia, confidence, ai_model)가 화면이 쓰는 이름과 같아서 수정 없이 연결됩니다.
         document.getElementById('xray-img').src = record.xray_image_url;
         
         document.getElementById('predict-btn').onclick = () => this.handlePredict(recordId);
@@ -413,6 +415,9 @@ const pages = {
         formData.append('chart_number', document.getElementById('chart_number').value);
         formData.append('symptoms', document.getElementById('symptoms').value);
         formData.append('xray_image', document.getElementById('xray_image').files[0]);
+        // [KJH] 우리 API는 uploader_id(form)가 필수입니다(없으면 422).
+        //       로그인 전 임시로 state.user.id(app.js의 임시 사용자)를 보냅니다. TODO(Stage5 로그인): 토큰 사용자로 교체
+        formData.append('uploader_id', state.user.id);
 
         try {
             await apis.createMedicalRecord(formData);
