@@ -9,6 +9,7 @@ from starlette.responses import FileResponse
 
 
 from app.apis.practice_apis import router as practice_router
+from app.apis.auth import router as auth_router
 from app.apis.users import router as users_router
 from app.apis.patients import router as patients_router
 from app.apis.medical_records import router as medical_records_router
@@ -33,6 +34,10 @@ app.add_middleware(InternalServerErrorMiddleware)
 
 # 연습용 API 라우터 연결 (아래 catch_all 보다 먼저 등록해야 동작해요)
 app.include_router(practice_router)
+
+# Stage 5 로그인: /users/login, /users/me
+# users 라우터의 /users/{user_id}보다 먼저 등록해야 /users/me가 422로 잘못 처리되지 않아요
+app.include_router(auth_router)
 
 # Day05 신규 DB 기반 회원 API
 app.include_router(users_router)

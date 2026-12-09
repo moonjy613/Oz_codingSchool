@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    # refresh token 쿠키의 Secure 속성. 로컬(http)은 False, 배포(https)에서는 .env에서 True로 바꿉니다.
+    REFRESH_COOKIE_SECURE: bool = False
 
     model_config = {
         "env_file": ".env",
