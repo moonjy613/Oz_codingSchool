@@ -31,3 +31,12 @@ class InvalidImageExtensionError(Exception):
 
 class XrayImageNotFoundError(Exception):
     """진료기록의 X-ray 주소가 DB에 없거나, 파일이 디스크에 없을 때"""
+
+
+# ----- Stage 5 로그인 -----
+class InvalidCredentialsError(Exception):
+    """로그인 실패: 이메일 없음, 탈퇴 회원, 비밀번호 불일치를 구분하지 않는다"""
+
+
+class InvalidTokenError(Exception):
+    """토큰 검증 실패: 서명 오류, 만료, 필수 항목 누락, 종류(access/refresh) 불일치"""
