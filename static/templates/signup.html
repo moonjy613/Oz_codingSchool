@@ -8,20 +8,18 @@
         <input type="text" id="signup-name" placeholder="이름" required>
         
         <label for="signup-department">부서</label>
-        <!-- TODO [KJS] option value를 우리 API의 부서 값(app/models/users.py Department)으로. 화면 글자는 그대로 -->
         <select id="signup-department" required>
             <option value="">부서 선택</option>
-            <option value="developer">개발팀</option>
-            <option value="medical team">의료진</option>
-            <option value="researcher">연구진</option>
+            <option value="DEV">개발팀</option>
+            <option value="MEDICAL">의료진</option>
+            <option value="RESEARCH">연구진</option>
         </select>
         
         <label for="signup-gender">성별</label>
-        <!-- TODO [KJS] option value를 우리 API의 성별 값(M/F)으로. 화면 글자는 그대로 -->
         <select id="signup-gender" required>
             <option value="">성별 선택</option>
-            <option value="male">남성</option>
-            <option value="female">여성</option>
+            <option value="M">남성</option>
+            <option value="F">여성</option>
         </select>
         
         <label for="signup-phone">전화번호</label>

@@ -57,13 +57,12 @@ const pages = {
             listBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem;">검색 결과가 없습니다.</td></tr>';
             return;
         }
-        // TODO [KJS] 아래 성별 표시: 우리 API는 성별을 'M'/'F'로 돌려줍니다. 비교 값을 맞추세요.
         listBody.innerHTML = patients.map(p => `
             <tr>
                 <td>${p.id}</td>
                 <td>${p.name}</td>
                 <td>${p.age}</td>
-                <td>${p.gender === 'male' ? '남성' : '여성'}</td>
+                <td>${p.gender === 'M' ? '남성' : '여성'}</td>
                 <td>${utils.formatPhoneNumber(p.phone_number)}</td>
                 <td><button onclick="navigate('/patients/${p.id}')">상세보기</button></td>
             </tr>
@@ -89,8 +88,7 @@ const pages = {
         app.innerHTML = html;
         
         // 환자 정보 표시
-        // TODO [KJS] 성별 표시: 위 목록과 같은 이유로 비교 값을 맞추세요.
-        document.getElementById('patient-name').innerText = `${patient.name} (${patient.gender === 'male' ? '남성' : '여성'})`;
+        document.getElementById('patient-name').innerText = `${patient.name} (${patient.gender === 'M' ? '남성' : '여성'})`;
         document.getElementById('patient-info').innerText = `나이: ${patient.age}세 | 연락처: ${utils.formatPhoneNumber(patient.phone_number)}`;
         
         // 수정 폼 초기값 설정
