@@ -156,7 +156,8 @@ const pages = {
         document.getElementById('chart-number').innerText = record.chart_number;
         document.getElementById('symptoms-text').innerText = record.symptoms;
         document.getElementById('created-at').innerText = new Date(record.created_at).toLocaleString();
-        // TODO [KJH] 진료기록 상세·X-ray 이미지·예측 결과 표가 우리 응답 필드와 맞는지 확인하세요 (app/schemas/medical_records.py, ai_analysis_results.py).
+        // [KJH] 응답 필드 확인 완료: 우리 MedicalRecordResponse(id, patient_id, chart_number, symptoms, xray_image_url, created_at)와
+        //       AIAnalysisResponse(created_at, is_pneumonia, confidence, ai_model)가 화면이 쓰는 이름과 같아서 수정 없이 연결됩니다.
         document.getElementById('xray-img').src = record.xray_image_url;
         
         document.getElementById('predict-btn').onclick = () => this.handlePredict(recordId);
@@ -416,8 +417,9 @@ const pages = {
         formData.append('chart_number', document.getElementById('chart_number').value);
         formData.append('symptoms', document.getElementById('symptoms').value);
         formData.append('xray_image', document.getElementById('xray_image').files[0]);
-        // TODO [KJH] 우리 API는 uploader_id(form)가 필수입니다(없으면 422).
-        //            로그인 전 임시로 state.user.id(app.js의 임시 사용자)를 보내세요.
+        // [KJH] 우리 API는 uploader_id(form)가 필수입니다(없으면 422).
+        //       로그인 전 임시로 state.user.id(app.js의 임시 사용자)를 보냅니다. TODO(Stage5 로그인): 토큰 사용자로 교체
+        formData.append('uploader_id', state.user.id);
 
         try {
             await apis.createMedicalRecord(formData);
