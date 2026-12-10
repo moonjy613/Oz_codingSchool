@@ -50,6 +50,20 @@ uv run --no-sync fastapi dev app/main.py
 
 기본 주소는 `http://127.0.0.1:8000`입니다. [Swagger UI](http://127.0.0.1:8000/docs)에서 API를 확인할 수 있습니다. 서버를 종료하려면 실행한 터미널에서 `Ctrl+C`를 누릅니다.
 
+## 첫 관리자 만들기
+
+회원가입한 회원은 항상 승인 대기(`PENDING`) 권한입니다. 관리자(`ADMIN`)를 만드는 API는 없으므로, 첫 관리자는 가입한 회원의 권한을 MySQL에서 직접 바꿉니다. 그 뒤로는 관리자가 화면의 "회원 관리"(`PATCH /api/v1/admin/users/role`)에서 다른 회원의 권한을 바꿉니다.
+
+```bash
+docker compose exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
+```
+
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = '관리자로 쓸 이메일';
+```
+
+바꾼 회원의 브라우저를 새로고침하면 상단에 "회원 관리" 메뉴가 보입니다. 관리자는 본인의 권한을 바꿀 수 없습니다.
+
 ## 자동화 테스트
 
 ```bash
