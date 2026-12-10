@@ -2,6 +2,8 @@
 
 > 본 문서는 Day05 개별 API 구현 및 검증 기록입니다. 최신 계약은 [Day05 회원 관리 API 통합 명세서](../5일차_USER_API_설계.md)를 참고해 주세요.
 
+> **2026-12-10 변경 (Stage 5 ④, 팀장 MJY)**: 이 API는 **관리자 전용**이 됐다. `Authorization: Bearer <access token>`이 필요하며, 토큰 없음·만료는 401 `인증 정보가 유효하지 않습니다.`, 관리자가 아니면 403 `권한이 없습니다.`. 라우트에 `dependencies=[Depends(require_admin)]`만 추가했고 처리·응답은 같다. Swagger에서는 Authorize 후 호출한다. 근거는 [Stage 5 설계 ④](../stage5_auth/04_관리자_설계.md) §5-3.
+
 # D5 개별 회원 조회 API 명세서
 
 ## 1. API 개요

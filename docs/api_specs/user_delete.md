@@ -8,6 +8,8 @@
 > - 삭제된 회원의 이메일·전화번호로 다시 가입할 수 있다. 예전에 Soft Delete된 회원은 계속 404.
 > - 아래 본문(§7 4번, §8 삭제 방식·X-ray 업로더 회원 행 등)은 Day05 당시 기록이다.
 
+> **2026-12-10 변경 (Stage 5 ④, 팀장 MJY)**: 이 API는 **관리자 전용**이 됐다. `Authorization: Bearer <access token>`이 필요하며, 토큰 없음·만료는 401 `인증 정보가 유효하지 않습니다.`, 관리자가 아니면 403 `권한이 없습니다.`. 라우트에 `dependencies=[Depends(require_admin)]`만 추가했고 처리·응답은 같다. Swagger에서는 Authorize 후 호출한다. 근거는 [Stage 5 설계 ④](../stage5_auth/04_관리자_설계.md) §5-3.
+
 - 담당: 지혜
 - 브랜치: `d5-user-delete`
 - 근거: `D5_common_api_contract.md`(팀 공통 기준), REQ-USER-009, 팀장 PR #20 리뷰(Soft Delete 변경 요청), `docs/team_guide/D5_api_development_guide.md` 2·3절, Day04 ORM(`app/models/users.py`, `app/models/xray_images.py`), migration `2e8404b01b74`
