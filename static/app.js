@@ -176,7 +176,10 @@ async function navigate(path, pushState = true) {
             return;
         }
 
-        if (state.user && state.user.role === 'PENDING' && !publicPaths.includes(pathname)) {
+        // Stage 5 ②: 승인 대기(PENDING) 회원도 마이페이지는 사용할 수 있다
+        // (REQ-USER-009 "모든 로그인 유저는 마이페이지에서 회원탈퇴", REQ-USER-006 마이페이지 조회)
+        const pendingAllowedPaths = [...publicPaths, '/my-page'];
+        if (state.user && state.user.role === 'PENDING' && !pendingAllowedPaths.includes(pathname)) {
             utils.showAlert('승인 대기 중인 사용자입니다. 관리자의 승인 이후에 사용가능합니다.', 'error', '접근 제한');
             await navigate('/');
             return;
