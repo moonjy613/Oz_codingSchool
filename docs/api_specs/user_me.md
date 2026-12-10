@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | GET | `/api/v1/users/me` | 200 | 401, 500 |
 
-로그인한 회원 본인의 정보를 반환한다. 프론트는 로그인 직후와 새로고침 때(`static/app.js`의 `checkAuth`) 이 API로 현재 사용자(`state.user`)를 채운다. 수정(`PATCH /me`), 비밀번호 변경, 탈퇴는 ②에서 추가한다.
+로그인한 회원 본인의 정보를 반환한다. 프론트는 로그인 직후와 새로고침 때(`static/app.js`의 `checkAuth`) 이 API로 현재 사용자(`state.user`)를 채운다. 수정·비밀번호 변경·탈퇴는 ②에서 추가했다: [`user_me_update.md`](user_me_update.md), [`user_me_password.md`](user_me_password.md), [`user_me_delete.md`](user_me_delete.md).
 
 ## 2. 요청
 
