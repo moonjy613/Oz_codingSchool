@@ -117,3 +117,13 @@ class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     # 새 비밀번호는 회원가입과 같은 규칙 (8~128자, 공백만 금지)
     new_password: Password
+
+
+# ----- Stage 5 ④ 관리자 (담당: 문지윤) -----
+# PATCH /admin/users/role 요청 Schema (REQ-USER-005)
+# 프론트(static/apis.js adminUpdateUserRole)가 보내는 {user_id, new_role} 그대로
+class RoleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: int = Field(ge=1)
+    new_role: Role

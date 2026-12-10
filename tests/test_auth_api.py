@@ -126,8 +126,13 @@ class AuthAPITests(unittest.TestCase):
 
     # ----- 라우터 등록 순서 -----
     def test_existing_user_detail_route_still_works(self):
-        with patch.object(user_service, "get_user", AsyncMock(return_value=make_user())) as get_user:
-            response = self.client.get(f"{USERS}/7")
+        # Stage 5 ④: /users/{user_id}는 관리자 전용 → 관리자 토큰으로 호출
+        admin = make_user(id=1, role="ADMIN")
+        with (
+            patch.object(auth.user_repository, "get_user_by_id", AsyncMock(return_value=admin)),
+            patch.object(user_service, "get_user", AsyncMock(return_value=make_user())) as get_user,
+        ):
+            response = self.client.get(f"{USERS}/7", headers={"Authorization": f"Bearer {create_access_token(1)}"})
         self.assertEqual(response.status_code, 200)
         get_user.assert_awaited_once_with(self.db, 7)
 

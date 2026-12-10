@@ -45,3 +45,8 @@ class InvalidTokenError(Exception):
 # ----- Stage 5 ② 내 정보 -----
 class InvalidCurrentPasswordError(Exception):
     """비밀번호 변경 시 현재 비밀번호 불일치 (401이 아니라 400으로 응답)"""
+
+
+# ----- Stage 5 ④ 관리자 -----
+class SelfRoleChangeError(Exception):
+    """관리자가 본인의 권한을 바꾸려 할 때 (관리자가 0명이 되는 것을 막는다)"""

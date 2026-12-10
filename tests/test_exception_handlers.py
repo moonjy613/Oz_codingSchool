@@ -1,12 +1,14 @@
 import asyncio
 import unittest
 from datetime import datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
+from app.core.auth import get_current_user
 from app.core.db.databases import async_engine, async_get_db
 from app.core.exception_handlers import InternalServerErrorMiddleware
 from app.core.exceptions import (
@@ -20,6 +22,9 @@ from app.services import users as user_service
 
 
 USERS = "/api/v1/users"
+
+# Stage 5 ④: /users/{user_id}는 관리자 전용이 되어 테스트도 관리자로 로그인한 상태로 호출한다
+ADMIN = SimpleNamespace(id=999, role="ADMIN", is_active=True)
 LOGGER = "app.core.exception_handlers"
 SECRET = "fake-sensitive-marker"
 VALID_USER = {
@@ -37,7 +42,10 @@ class ExceptionHandlerTests(unittest.TestCase):
         async def fake_db():
             yield object()
 
-        self.enterContext(patch.dict(app.dependency_overrides, {async_get_db: fake_db}))
+        self.enterContext(patch.dict(app.dependency_overrides, {
+            async_get_db: fake_db,
+            get_current_user: lambda: ADMIN,
+        }))
         self.enterContext(patch.object(
             type(async_engine), "connect", side_effect=AssertionError("DB access forbidden")
         ))

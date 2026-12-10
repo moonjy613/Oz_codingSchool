@@ -8,11 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db.databases import async_get_db
 from app.core.exceptions import InvalidTokenError
 from app.core.security import ACCESS_TOKEN_TYPE, decode_token
-from app.models.users import User
+from app.models.users import Role, User
 from app.repositories import users as user_repository
 
 
 INVALID_TOKEN = "인증 정보가 유효하지 않습니다."
+FORBIDDEN = "권한이 없습니다."
 
 # Authorization: Bearer <access token> 헤더에서 토큰을 꺼낸다.
 # tokenUrl은 Swagger의 Authorize 버튼이 로그인할 주소다.
@@ -51,5 +52,28 @@ async def get_current_user(
     if user is None or not user.is_active:
         raise _unauthorized()
 
-    # 4. 권한(role) 검사는 하지 않는다. 권한 부족(403)은 ⑤에서 별도 의존성으로 추가
+    # 4. 권한(role) 검사는 하지 않는다. 권한 부족(403)은 아래 require_roles가 맡는다
     return user
+
+
+# ----- Stage 5 ④ 권한 검사 (담당: 문지윤) -----
+# 로그인(401)을 먼저 확인한 뒤, 허용된 권한이 아니면 403을 준다.
+# 사용 예: current_user: User = Depends(require_roles(Role.ADMIN))
+# 401과 403을 섞지 않는다: 프론트는 401을 받으면 refresh 후 로그아웃시킨다
+def require_roles(*roles: Role):
+
+    async def check_role(
+        current_user: User = Depends(get_current_user)
+    ) -> User:
+        if current_user.role not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=FORBIDDEN
+            )
+        return current_user
+
+    return check_role
+
+
+# 관리자 전용 API에 쓰는 의존성 (④ 관리자 API, 기존 /users/{user_id})
+require_admin = require_roles(Role.ADMIN)

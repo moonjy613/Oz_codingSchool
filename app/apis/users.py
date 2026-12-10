@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import require_admin
 from app.core.db.databases import async_get_db
 from app.models.users import Department
 from app.schemas.users import UserCreate, UserUpdate, UserResponse
@@ -23,6 +24,10 @@ USER_NOT_FOUND = "회원을 찾을 수 없습니다."
 EMAIL_ALREADY_USED = "이미 사용 중인 이메일입니다."
 PHONE_ALREADY_USED = "이미 사용 중인 휴대폰 번호입니다."
 
+# Stage 5 ④ (MJY): /{user_id} 상세·수정·삭제는 관리자 전용 (토큰 없음 401, 관리자 아님 403)
+# 목록(GET "")은 프론트 임시 로그인(setTempUser)이 토큰 없이 쓰므로 ⑥까지 공개, 회원가입(POST "")은 계속 공개
+ADMIN_ONLY = [Depends(require_admin)]
+
 
 # Day05 회원 CRUD API 구현 예정
 # GET    ""           : 전체 회원 조회
@@ -37,7 +42,8 @@ PHONE_ALREADY_USED = "이미 사용 중인 휴대폰 번호입니다."
     "/{user_id}",
     response_model=UserResponse,
     status_code=status.HTTP_200_OK,
-    summary="회원 정보 수정"
+    summary="회원 정보 수정",
+    dependencies=ADMIN_ONLY
 )
 async def update_user(
     user_id: int,
@@ -114,6 +120,7 @@ async def create_user(
     "/{user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="회원 삭제 (비활성화)",
+    dependencies=ADMIN_ONLY,
 )
 async def delete_user(user_id: int, db: AsyncSession = Depends(async_get_db)):
     try:
@@ -147,7 +154,8 @@ async def get_users(
     "/{user_id}",
     response_model=UserResponse,
     status_code=status.HTTP_200_OK,
-    summary="회원 상세 조회"
+    summary="회원 상세 조회",
+    dependencies=ADMIN_ONLY
 )
 async def get_user(
     user_id: int,

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
+from app.core.auth import get_current_user
 from app.core.db.databases import async_engine, async_get_db
 from app.core.exceptions import UserNotFoundError
 from app.main import app
@@ -15,6 +16,9 @@ from test_user_validation import VALID_USER
 
 
 USERS = "/api/v1/users"
+
+# Stage 5 ④: /users/{user_id}는 관리자 전용이 되어 테스트도 관리자로 로그인한 상태로 호출한다
+ADMIN = SimpleNamespace(id=999, role="ADMIN", is_active=True)
 
 
 class UserServicePolicyTests(unittest.IsolatedAsyncioTestCase):
@@ -49,7 +53,10 @@ class UserAPIPolicyTests(unittest.TestCase):
         async def fake_db():
             yield self.db
 
-        self.enterContext(patch.dict(app.dependency_overrides, {async_get_db: fake_db}))
+        self.enterContext(patch.dict(app.dependency_overrides, {
+            async_get_db: fake_db,
+            get_current_user: lambda: ADMIN,
+        }))
         self.enterContext(patch.object(
             type(async_engine), "connect", side_effect=AssertionError("DB access forbidden")
         ))

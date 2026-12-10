@@ -100,6 +100,9 @@ async def get_users(
     if department is not None:
         stmt = stmt.where(User.department == department)
 
+    # Stage 5 ④ (MJY): id 오름차순 고정 (관리자 화면에서 권한 변경 후 다시 불러와도 순서 유지)
+    stmt = stmt.order_by(User.id)
+
     result = await db.execute(stmt)
 
     return list(result.scalars().all())
