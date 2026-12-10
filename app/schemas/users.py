@@ -83,3 +83,37 @@ class UserCreate(BaseModel):
     phone_number: PhoneNumber
     gender: Gender
     department: Department
+
+
+# ----- Stage 5 ② 내 정보 (담당: 문지윤) -----
+# PATCH /users/me 요청 Schema: 부서·휴대폰만 수정 가능 (REQ-USER-007)
+class MyInfoUpdate(BaseModel):
+    department: Department | None = None
+    phone_number: PhoneNumber | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def validate_update(self):
+        if not self.model_fields_set:
+            raise ValueError(
+                "At least one field must be provided."
+            )
+
+        for field in self.model_fields_set:
+            if getattr(self, field) is None:
+                raise ValueError(
+                    f"{field} cannot be null."
+                )
+
+        return self
+
+
+# PATCH /users/me/password 요청 Schema (REQ-USER-008)
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # 현재 비밀번호는 저장된 해시와 비교만 한다 (규칙 검사 없음, 최대 길이만 제한)
+    current_password: str = Field(min_length=1, max_length=128)
+    # 새 비밀번호는 회원가입과 같은 규칙 (8~128자, 공백만 금지)
+    new_password: Password

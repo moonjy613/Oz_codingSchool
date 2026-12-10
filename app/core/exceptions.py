@@ -40,3 +40,8 @@ class InvalidCredentialsError(Exception):
 
 class InvalidTokenError(Exception):
     """토큰 검증 실패: 서명 오류, 만료, 필수 항목 누락, 종류(access/refresh) 불일치"""
+
+
+# ----- Stage 5 ② 내 정보 -----
+class InvalidCurrentPasswordError(Exception):
+    """비밀번호 변경 시 현재 비밀번호 불일치 (401이 아니라 400으로 응답)"""
