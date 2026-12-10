@@ -1,8 +1,8 @@
 # ----- Stage 5 로그인 ① (담당: 문지윤) -----
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import InvalidCredentialsError
-from app.core.security import hash_password, verify_password
+from app.core.exceptions import InvalidCredentialsError, InvalidTokenError
+from app.core.security import REFRESH_TOKEN_TYPE, decode_token, hash_password, verify_password
 from app.models.users import User
 from app.repositories import users as user_repository
 
@@ -36,4 +36,17 @@ async def authenticate_user(
         raise InvalidCredentialsError()
 
     # 5. PENDING(승인 대기) 회원도 로그인은 허용한다 (설계 결정 6)
+    return user
+
+
+# ----- Stage 5 ③ 로그아웃·refresh (담당: 문지윤) -----
+async def get_user_from_refresh_token(db: AsyncSession, token: str | None) -> User:
+    if not token:
+        raise InvalidTokenError()
+
+    user_id = decode_token(token, REFRESH_TOKEN_TYPE)
+    user = await user_repository.get_user_by_id(db, user_id)
+    if user is None or not user.is_active:
+        raise InvalidTokenError()
+
     return user

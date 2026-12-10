@@ -1,16 +1,18 @@
 # ----- Stage 5 로그인 ① (담당: 문지윤) -----
 # 주소는 템플릿 프론트(static/apis.js)가 호출하는 /api/v1/users/login, /api/v1/users/me에 맞췄다.
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import get_current_user
+from app.core.auth import INVALID_TOKEN, get_current_user
 from app.core.config import settings
 from app.core.db.databases import async_get_db
 from app.core.exceptions import (
     DuplicatePhoneNumberError,
     InvalidCredentialsError,
     InvalidCurrentPasswordError,
+    InvalidTokenError,
 )
 from app.core.security import create_access_token, create_refresh_token
 from app.models.users import User
@@ -33,6 +35,28 @@ INVALID_CURRENT_PASSWORD = "현재 비밀번호가 올바르지 않습니다."
 REFRESH_COOKIE_NAME = "refresh_token"
 # 쿠키는 /api/v1/users 아래 요청(refresh, logout)에만 전송된다
 REFRESH_COOKIE_PATH = "/api/v1/users"
+
+
+def _set_refresh_cookie(response: Response, user_id: int) -> None:
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=create_refresh_token(user_id),
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        samesite="lax",
+        secure=settings.REFRESH_COOKIE_SECURE
+    )
+
+
+def _delete_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        samesite="lax",
+        secure=settings.REFRESH_COOKIE_SECURE
+    )
 
 
 # 로그인 API
@@ -64,15 +88,7 @@ async def login(
         )
 
     # 2. refresh token은 HttpOnly 쿠키로 (JavaScript에서 읽을 수 없음)
-    response.set_cookie(
-        key=REFRESH_COOKIE_NAME,
-        value=create_refresh_token(user.id),
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
-        path=REFRESH_COOKIE_PATH,
-        httponly=True,
-        samesite="lax",
-        secure=settings.REFRESH_COOKIE_SECURE
-    )
+    _set_refresh_cookie(response, user.id)
 
     # 3. access token은 응답 본문으로
     return TokenResponse(access_token=create_access_token(user.id))
@@ -154,11 +170,41 @@ async def delete_me(
 
     # refresh token 쿠키도 지운다 (설정할 때와 같은 path여야 지워진다)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    response.delete_cookie(
-        key=REFRESH_COOKIE_NAME,
-        path=REFRESH_COOKIE_PATH,
-        httponly=True,
-        samesite="lax",
-        secure=settings.REFRESH_COOKIE_SECURE
-    )
+    _delete_refresh_cookie(response)
+    return response
+
+
+# ----- Stage 5 ③ 로그아웃·refresh (담당: 문지윤) -----
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="토큰 갱신"
+)
+async def refresh(
+    refresh_token: str | None = Cookie(default=None, alias="refresh_token", include_in_schema=False),
+    db: AsyncSession = Depends(async_get_db)
+):
+    try:
+        user = await auth_service.get_user_from_refresh_token(db, refresh_token)
+    except InvalidTokenError:
+        response = JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"detail": INVALID_TOKEN},
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+        _delete_refresh_cookie(response)
+        return response
+
+    return TokenResponse(access_token=create_access_token(user.id))
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="로그아웃"
+)
+async def logout():
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    _delete_refresh_cookie(response)
     return response
