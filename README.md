@@ -30,16 +30,22 @@
 ## 1. Team Rule 정의
 
 ### 무엇을 했나
-TODO(팀장): 
+- 협업 환경을 만드는 Stage 1에서 팀이 함께 지킬 규칙 9가지를 정해 문서로 남겼습니다.
+- 규칙: 코어 타임, 1일 1커밋, 쿠션어 사용, 적극적인 회의 참여, 모르는 것은 부끄러워하지 않기, 진행 상황 투명하게 공유, 맡은 역할에 책임감, 건설적인 피드백, 동반 성장
 
 ### 어떻게 진행했나
-TODO(팀장): 
+- 강사 템플릿을 clone → 팀장이 Public 레포 `Oz_codingSchool`을 만들고 팀원을 Collaborator로 초대 → 모두 origin을 팀 레포로 변경 → 템플릿을 main에 push → 팀 규칙 문서를 작성해 push했습니다.
+- 코어 타임: 매일 오후 수업이 끝난 뒤 15:20 ~ 16:50, Zep 1조 방에 모여 진행했습니다.
+- Stage 6(Day06)부터는 팀장이 매일 **작업 안내 문서**(`docs/team_guide/dNN_작업안내.md`)를 만들어 담당·개인 브랜치·공통 결정·완료 기준·하지 말 것을 공유했습니다. 팀 규칙이 "어떻게 함께 일할지"라면, 작업 안내는 "오늘 무엇을 어떤 규칙으로 할지"입니다.
+- 결석한 팀원은 복귀 후 팀장이 그날 내용을 따로 설명했습니다.
 
 ### 결과물 위치
 - `docs/1일차_team_rules.md`
+- `docs/team_guide/` (Day06~ 작업 안내)
 
 ### 돌아보며
-TODO(팀장): 
+- 태도와 소통에 대한 규칙은 잘 정했지만, **코드 협업 규칙**(PR 리뷰·승인 방법, 커밋 메시지 형식, 브랜치 이름 규칙)은 팀 규칙에 없었습니다. 그래서 매일 작업 안내에 그날 규칙을 적는 방식으로 보완했습니다.
+- 다음 프로젝트에서는 처음 팀 규칙을 정할 때 코드 협업 규칙까지 함께 정하겠습니다.
 <!-- [1] 끝 -->
 
 ---
@@ -140,48 +146,85 @@ TODO(권지수):
 ## 8. 도커 인프라 관련 파일 작성
 
 ### 무엇을 했나
-TODO(팀장): 
+- 강사 템플릿에 들어 있던 `docker-compose.yml`(fastapi·mysql 서비스와 볼륨 설정)을 사용해, **MySQL 8.0을 Docker 컨테이너로 실행**하고 DB(`ai_health`)를 구성했습니다. (Stage 4)
+- Docker Track Stage 1에서는 `static/` 프론트 템플릿을 우리 API에 연결하고 화면별 실행 결과를 기록했습니다. (Day08)
+- **우리 팀이 새로 작성한 도커 파일은 아직 없습니다.** `app/Dockerfile`은 비어 있어서 FastAPI 컨테이너는 만들지 않았고, FastAPI 서버는 각자 컴퓨터에서 `uv`로 실행했습니다.
 
 ### 어떻게 진행했나
-TODO(팀장): 
+- `.env.example`을 복사해 `.env`에 DB 접속 값을 넣고, `docker compose up -d mysql`로 MySQL만 띄운 뒤 `healthy` 상태를 확인했습니다.
+- 테이블은 Alembic(`uv run alembic upgrade head`)으로 만들었습니다.
+- DB 데이터가 지워지는 `docker compose down -v`는 쓰지 않는 것을 매일 작업 안내의 "하지 말 것"으로 정했습니다.
 
 ### 결과물 위치
-TODO(팀장): 
+- `docker-compose.yml`, `.env.example`, `app/Dockerfile`(비어 있음)
+- `docs/4일차_db_migration.md`, `docs/8일차_앱_실행화면.md`
 
 ### 돌아보며
-TODO(팀장): 
+- DB를 Docker로 띄운 덕분에 Mac·Windows 팀원이 같은 MySQL 환경에서 작업할 수 있었습니다.
+- 반대로 FastAPI 서버는 컨테이너로 만들지 않아, "내 컴퓨터에서만 되는" 문제를 완전히 막지는 못했습니다.
+- 계획: `app/Dockerfile`을 작성해 `docker compose up` 한 번으로 FastAPI + MySQL이 함께 뜨도록 만들고, 이 과정을 9번 배포에 그대로 사용하겠습니다.
 
 ## 9. AWS 배포
 
 ### 무엇을 했나
-TODO(팀장): 
+- **아직 진행하지 않았습니다.** (확인 필요: 배포 과제가 공개되면 실제 진행 내용으로 갱신)
 
 ### 어떻게 진행했나
-TODO(팀장): 
+- 계획: ① `app/Dockerfile` 완성(8번) → ② AWS 서버(EC2 등)에 Docker 설치 → ③ 저장소를 받아 `docker compose up -d`로 실행 → ④ 접속 포트 열기(보안 그룹) → ⑤ `.env` 같은 비밀 값은 서버에서만 관리하고 GitHub에 올리지 않기
 
 ### 결과물 위치
-TODO(팀장): 
+- 없음 (진행 후 추가)
 
 ### 돌아보며
-TODO(팀장): 
+- 배포는 8번 도커 파일이 먼저 준비되어야 하므로, 다음 프로젝트에서는 도커 파일을 개발 초반에 만들어 두는 순서로 진행하겠습니다.
 
 ## 10. QA 진행
 
 ### 무엇을 했나
-TODO(팀장): 
+- **자동 테스트**: `tests/`의 테스트 3개 파일(예외 처리, 회원 정책, 입력 검증)로 회원 API를 확인했습니다. (Day05 기준 25개 전부 통과)
+- **실제 DB 수동 확인**: Day05에 실제 MySQL로 50개 항목을 확인해 모두 통과했습니다. (실제 장애를 일부러 내는 1개 항목은 확인하지 못함)
+- **Swagger 확인**: 각자 맡은 API를 Swagger에서 성공·오류 모두 실행하고 캡처를 PR에 첨부했습니다.
+- **화면 확인**: Day08에 브라우저에서 화면별로 실제 동작을 확인하고 캡처를 남겼습니다.
 
 ### 어떻게 진행했나
-TODO(팀장): 
+- 매일 작업 안내의 **"완료 기준" 표**(이렇게 하면 이렇게 나와야 함, 예: 같은 이메일로 두 번 가입 → 409)를 기준으로 각자 확인했습니다.
+- PR 본문의 체크리스트(테스트 통과, Swagger 캡처, 담당 범위 밖 파일 수정 없음, 비밀 값 미포함)를 채운 뒤 PR을 올렸습니다.
+- 팀장이 통합 브랜치에서 다시 확인한 뒤 main에 병합했습니다.
 
 ### 결과물 위치
-TODO(팀장): 
+- `tests/`
+- `docs/images/day08/`, `docs/8일차_앱_실행화면.md`
+- 각 PR 본문의 체크리스트와 캡처
 
 ### 돌아보며
-TODO(팀장): 
+- GitHub CI(자동 검사)가 없어 테스트를 사람이 직접 실행해야 했고, Day08은 병합 전에 자동 테스트를 실행하지 않았습니다.
+- 자동 테스트가 회원 API 위주라 환자·진료기록·AI 예측 API는 수동 확인에만 의존했습니다.
+- 계획: GitHub Actions로 PR마다 테스트가 자동 실행되게 하고, 환자·진료기록·AI 예측 API 테스트를 추가하겠습니다.
 
 ---
 
 ## 부록: 실행 방법
 
-TODO(팀장): 기존 README.md에 있던 설치·실행 안내를 여기로 옮깁니다.
+```bash
+# 1. 라이브러리 설치 (Python 3.13, uv 필요)
+uv sync --locked
+
+# 2. 환경 변수 파일 만들기 (Windows: copy .env.example .env)
+cp .env.example .env        # DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_ROOT_PASSWORD, DB_NAME 값 채우기
+
+# 3. MySQL 실행 (Docker Desktop을 먼저 켜기)
+docker compose up -d mysql
+docker compose ps mysql     # healthy 확인
+
+# 4. 테이블 만들기
+uv run alembic upgrade head
+
+# 5. 서버 실행
+uv run fastapi dev app/main.py
+```
+
+- 화면: `http://127.0.0.1:8000/` · API 문서(Swagger): `http://127.0.0.1:8000/docs`
+- 테스트: `uv run python -B -m unittest discover -s tests -v`
+- 로그인·인증은 `stage5-auth` 브랜치에서 진행 중이며 main에는 아직 반영되지 않았습니다. 지금 main의 화면은 임시 로그인(`static/app.js`의 `USE_TEMP_USER`)으로 동작합니다.
+
 <!-- [8-10] 끝 -->
