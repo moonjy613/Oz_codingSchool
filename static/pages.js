@@ -292,6 +292,13 @@ const pages = {
             phone_number: document.getElementById('update-me-phone').value.replace(/[^\d]/g, '')
         };
 
+        // Stage 5 ⑤ 결정 4(B): STAFF가 부서를 바꾸면 서버가 PENDING으로 되돌린다 → 먼저 확인
+        // (ADMIN은 권한 유지, PENDING은 이미 승인 대기라 확인창을 띄우지 않는다)
+        const departmentChanged = data.department !== state.user.department;
+        if (departmentChanged && state.user.role === 'STAFF') {
+            if (!confirm('부서를 바꾸면 관리자 재승인이 필요합니다.\n승인 전까지 환자·진료기록 기능을 쓸 수 없습니다. 계속하시겠습니까?')) return;
+        }
+
         try {
             await apis.updateMe(data);
             utils.showAlert('회원 정보가 수정되었습니다.', 'success');
@@ -415,9 +422,7 @@ const pages = {
         formData.append('chart_number', document.getElementById('chart_number').value);
         formData.append('symptoms', document.getElementById('symptoms').value);
         formData.append('xray_image', document.getElementById('xray_image').files[0]);
-        // [KJH] 우리 API는 uploader_id(form)가 필수입니다(없으면 422).
-        //       로그인 전 임시로 state.user.id(app.js의 임시 사용자)를 보냅니다. TODO(Stage5 로그인): 토큰 사용자로 교체
-        formData.append('uploader_id', state.user.id);
+        // Stage 5 ⑤: uploader_id는 보내지 않는다. 서버가 로그인한 사용자(토큰)로 저장한다
 
         try {
             await apis.createMedicalRecord(formData);
