@@ -319,10 +319,25 @@ class ExistingUserRoutesTests(APITestBase):
                 self.assertEqual(response.status_code, expected[method])
                 service.assert_awaited_once()
 
-    def test_list_and_signup_stay_public(self):
-        with patch.object(user_service, "get_users", AsyncMock(return_value=[])):
+    def test_list_is_admin_only(self):
+        # Stage 5 ⑥: 임시 로그인 제거와 함께 GET /users도 관리자 전용
+        with patch.object(user_service, "get_users", AsyncMock(return_value=[])) as get_users:
             response = self.client.get(USERS)
+            self.assertEqual((response.status_code, response.json()), (401, INVALID_TOKEN))
+
+            for role in ("STAFF", "PENDING"):
+                with self.subTest(role=role):
+                    headers = self.login_as(make_user(role=role))
+                    response = self.client.get(USERS, headers=headers)
+                    self.assertEqual((response.status_code, response.json()), (403, FORBIDDEN))
+            get_users.assert_not_called()
+
+            headers = self.login_as(make_user())
+            response = self.client.get(USERS, headers=headers)
         self.assertEqual((response.status_code, response.json()), (200, []))
+        get_users.assert_awaited_once()
+
+    def test_signup_stays_public(self):
 
         signup = {
             "email": "new@example.com", "password": "Example-123", "name": "New User",

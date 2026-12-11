@@ -61,42 +61,7 @@ async function logout(event) {
     }
 }
 
-// =====================================================================
-// [임시] 로그인 우회 — TODO(Stage5 로그인): 로그인 구현 시 제거
-// 우리 백엔드에는 아직 로그인(/users/login)과 내 정보(/users/me) API가 없습니다.
-// 그래서 서버의 회원 목록(GET /api/v1/users)에서 첫 번째 활성 회원을
-// "임시 로그인 사용자"로 씁니다. 로그인을 구현하면 USE_TEMP_USER를 false로 바꾸고
-// 아래 setTempUser 함수와 checkAuth 안의 임시 블록을 삭제합니다.
-// =====================================================================
-const USE_TEMP_USER = true;
-
-async function setTempUser() {
-    try {
-        // skipAlert=true: 실패해도 알림창 대신 아래에서 직접 처리
-        const users = await apis.request('/users', {}, true);
-        if (!users || users.length === 0) {
-            state.user = null;
-            updateNav();
-            utils.showAlert('DB에 회원이 없습니다. 회원가입을 먼저 하고 새로고침해 주세요.', 'info', '임시 로그인');
-            return;
-        }
-        // 권한은 서버와 같은 대문자('PENDING', 'STAFF', 'ADMIN')로 비교합니다. (Stage 5에서 변경)
-        // 새로 가입한 회원은 PENDING이라 화면이 막히므로, 임시 사용자는 'STAFF'로 고정합니다.
-        state.user = { ...users[0], role: 'STAFF' };
-        updateNav();
-    } catch (err) {
-        console.error('[임시 로그인] 회원 목록 조회 실패:', err);
-    }
-}
-
 async function checkAuth() {
-    // ----- [임시] 로그인 우회 시작 (TODO(Stage5 로그인): 로그인 구현 시 제거) -----
-    if (USE_TEMP_USER) {
-        await setTempUser();
-        return;
-    }
-    // ----- [임시] 로그인 우회 끝 -----
-
     if (!state.token && localStorage.getItem('isLoggedIn') === 'true') {
         // 토큰은 없지만 로그인 상태 기록이 있으므로 리프레시 시도
         try {

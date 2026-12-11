@@ -131,11 +131,13 @@ async def delete_user(user_id: int, db: AsyncSession = Depends(async_get_db)):
 
 
 # 회원 목록 조회 API
+# Stage 5 ⑥: 임시 로그인(setTempUser) 제거로 공개할 이유가 없어져 관리자 전용으로 변경
 @router.get(
     "",
     response_model=list[UserResponse],
     status_code=status.HTTP_200_OK,
-    summary="회원 목록 조회"
+    summary="회원 목록 조회",
+    dependencies=ADMIN_ONLY
 )
 async def get_users(
     keyword: str | None = Query(default=None, min_length=1),
