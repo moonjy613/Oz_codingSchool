@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db.databases import async_get_db
 from app.core.exceptions import InvalidTokenError
 from app.core.security import ACCESS_TOKEN_TYPE, decode_token
-from app.models.users import Role, User
+from app.models.users import Department, Role, User
 from app.repositories import users as user_repository
 
 
@@ -77,3 +77,24 @@ def require_roles(*roles: Role):
 
 # 관리자 전용 API에 쓰는 의존성 (④ 관리자 API, 기존 /users/{user_id})
 require_admin = require_roles(Role.ADMIN)
+
+
+# ----- Stage 5 ⑤ 환자·진료기록·AI 예측 권한 (담당: 문지윤) -----
+# 승인된 전원(STAFF·ADMIN)용: 환자 목록·상세·수정·삭제, 진료기록 목록·상세, AI 예측 실행·결과 목록
+# PENDING(승인 대기)은 403
+require_staff = require_roles(Role.STAFF, Role.ADMIN)
+
+
+# 의료인 전용: 환자 등록(REQ-PTNT-001), 진료기록 등록(REQ-MDR-001)
+# "의료인" = 부서 MEDICAL인 STAFF. ADMIN은 부서와 관계없이 허용 (⑤ 결정 2·3)
+async def require_medical_staff(
+    current_user: User = Depends(get_current_user)
+) -> User:
+    if current_user.role == Role.ADMIN:
+        return current_user
+    if current_user.role == Role.STAFF and current_user.department == Department.MEDICAL:
+        return current_user
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=FORBIDDEN
+    )

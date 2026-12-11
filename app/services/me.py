@@ -8,7 +8,7 @@ from app.core.exceptions import (
     InvalidCurrentPasswordError,
 )
 from app.core.security import hash_password, verify_password
-from app.models.users import User
+from app.models.users import Role, User
 from app.repositories import users as user_repository
 from app.schemas.users import MyInfoUpdate, PasswordChange
 from app.services import users as user_service
@@ -34,7 +34,17 @@ async def update_my_info(
             if existing_user is not None and existing_user.id != user.id:
                 raise DuplicatePhoneNumberError()
 
-        # 3. 저장하고 확정
+        # 3. Stage 5 ⑤ 결정 4(B): 부서가 실제로 바뀌면 STAFF는 PENDING으로 되돌려 관리자 재승인
+        #    프론트는 휴대폰만 고쳐도 부서를 함께 보내므로, 보냈는지가 아니라 값이 바뀌었는지로 판단한다
+        #    ADMIN은 그대로, PENDING은 이미 PENDING
+        department_changed = (
+            "department" in updates
+            and updates["department"] != user.department
+        )
+        if department_changed and user.role == Role.STAFF:
+            updates["role"] = Role.PENDING
+
+        # 4. 저장하고 확정
         updated_user = await user_repository.update_user(db, user, updates)
         await db.commit()
         return updated_user
