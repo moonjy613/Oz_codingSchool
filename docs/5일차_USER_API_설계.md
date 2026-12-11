@@ -3,12 +3,14 @@
 | 항목 | 내용 |
 | --- | --- |
 | 문서명 | Day05 — 회원 관리 API 통합 명세서 |
-| 버전 | v1.0 |
+| 버전 | v1.1 (2026-12-11, Stage 5 로그인·인증 반영) |
 | 상태 | Final |
 | 목적 | 회원 CRUD의 요청·응답 계약과 최종 업무 정책을 한곳에서 확인한다. |
-| 적용 범위 | `/api/v1/users` 및 `/api/v1/users/{user_id}`의 5개 작업 |
+| 적용 범위 | v1.0: `/api/v1/users` 및 `/api/v1/users/{user_id}`의 5개 작업. v1.1: Stage 5 로그인·인증으로 추가된 9개 작업(§14) |
 | 작성 기준 | `d5-final-validation`, 기준 커밋 `a98173f` 위의 최종 정책 구현 |
 | 문서 관계 | 이 문서는 Day05 회원 API의 공식 통합 명세서다. 개별 명세서는 담당자별 구현과 검증 이력을 보존한다. |
+
+> **v1.1 변경 안내 (2026-12-11, 팀장 MJY)**: Stage 5 로그인·인증(브랜치 `stage5-auth`)으로 로그인·토큰·내 정보·관리자 API가 추가되고, 기존 회원 API 일부가 바뀌었다. §1~§13은 Day05 제출 당시 내용을 그대로 두고, 바뀐 점은 [§14](#14-stage-5-로그인인증-추가-v11)에 모았다. 특히 **목록·상세·수정·삭제는 관리자 전용**, **탈퇴는 Soft Delete에서 실제 삭제로** 바뀌었다.
 
 `Final`은 명세의 버전 상태다. 작성 시점의 최종 정책 변경은 `d5-final-validation`에서 검토한다. API 동작은 소스와 OpenAPI, 업무 정책은 확정된 팀 정책, 검증 결과는 실행 기록을 근거로 한다.
 
@@ -260,6 +262,8 @@ HTTP/1.1 204 No Content
 
 ## 8. 회원 생명주기와 Soft Delete
 
+> **v1.1**: Stage 5 ②-0에서 탈퇴·삭제는 **실제 삭제**로 바뀌었다. 아래는 Day05 당시 정책이다. 현재 정책은 §14-3 참고.
+
 공식 REQ-USER-009는 탈퇴 시 회원 관련 DB 정보의 즉시 삭제를 요구한다. 현재 구현은 `is_active=False`를 적용한다. 이 차이에 대한 팀·멘토 승인 여부는 미확정이다.
 
 ```mermaid
@@ -278,6 +282,8 @@ flowchart TD
 
 ## 9. DB 및 계층별 구성
 
+> **v1.1**: 현재 Alembic head는 `7c3e1a9d5b20`(Stage 5 ②-0, `xray_images.uploader_id` NULL 허용 + `ON DELETE SET NULL`)이다. 인증 계층은 §14-4 참고.
+
 | 구성 | 역할 |
 | --- | --- |
 | API Router | 하나의 회원 라우터에 경로와 상태 코드를 등록하고 업무 예외를 HTTP 응답으로 변환 |
@@ -292,6 +298,8 @@ flowchart TD
 Soft Delete 이후에도 두 식별자 값과 DB 행이 그대로 남는다. Service의 중복 조회에 비활성 행도 포함되고, DB UNIQUE는 활성 상태와 무관하게 적용된다.
 
 ## 10. 테스트 및 품질 검증
+
+> **v1.1**: 아래는 Day05 당시 집계다. Stage 5 종료 시점 자동화 테스트는 §14-5 참고.
 
 | 검증 범위 | PASS | FAIL | BLOCKED | NOT TESTED |
 | --- | ---: | ---: | ---: | ---: |
@@ -344,8 +352,106 @@ uv run uvicorn app.main:app --reload
 
 ## 13. 알려진 제한사항
 
+> **v1.1**: 마지막 항목의 "인증·인가"는 Stage 5에서 구현했다(§14). 나머지 항목은 그대로다.
+
 - 실제 DB 장애 유도는 미실시했다. 500 계약은 모의 DB 예외로 검증했다.
 - 실제 MySQL 50개 검증은 일회성 실행 스크립트 결과다. 저장소에서 반복 실행할 수 있는 자동화 명령은 격리 테스트를 실행한다.
 - 레거시 저장값에 대한 소급 검증과 정정은 적용하지 않는다.
 - 페이지네이션, 정렬 옵션, 인증·인가, 계정 재활성화는 현재 회원 API에서 제공하지 않는다.
 - 검증 집계는 로컬 실행 기록이다. 작성 시점에 이 변경의 GitHub CI 결과는 없다.
+
+## 14. Stage 5 로그인·인증 추가 (v1.1)
+
+Stage 5 공식 요구사항 중 Day05에 구현하지 못한 로그인·인증을 팀장이 `stage5-auth` 브랜치에서 ①~⑥ 순서로 진행했다(2026-12-09~11). 단계별 결정과 검증은 설계 문서가 원본이고, 이 절은 요약이다.
+
+### 14-1. 추가된 API (9개)
+
+| Method | Endpoint | 기능 | 요구사항 | 인증 | 정상 응답 | 주요 오류 | 명세 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| POST | `/api/v1/users/login` | 로그인 (form: `username`=이메일, `password`) | REQ-USER-002 | 없음 | 200 | 401, 422 | [user_login](api_specs/user_login.md) |
+| POST | `/api/v1/users/refresh` | access token 재발급 (refresh 쿠키) | NFR-USER-001 | 쿠키 | 200 | 401 | [user_refresh](api_specs/user_refresh.md) |
+| POST | `/api/v1/users/logout` | 로그아웃 (refresh 쿠키 삭제) | REQ-USER-003 | 없음 | 204 | — | [user_logout](api_specs/user_logout.md) |
+| GET | `/api/v1/users/me` | 내 정보 조회 | REQ-USER-006 | 로그인 | 200 | 401 | [user_me](api_specs/user_me.md) |
+| PATCH | `/api/v1/users/me` | 내 정보 수정 (부서·휴대폰) | REQ-USER-007 | 로그인 | 200 | 401, 409, 422 | [user_me_update](api_specs/user_me_update.md) |
+| PATCH | `/api/v1/users/me/password` | 비밀번호 변경 (현재 비밀번호 확인) | REQ-USER-008 | 로그인 | 204 | 400, 401, 422 | [user_me_password](api_specs/user_me_password.md) |
+| DELETE | `/api/v1/users/me` | 회원 탈퇴 (실제 삭제) | REQ-USER-009 | 로그인 | 204 | 401 | [user_me_delete](api_specs/user_me_delete.md) |
+| GET | `/api/v1/admin/users` | 관리자 회원 목록 (`query`·`department`) | REQ-USER-004 | ADMIN | 200 | 401, 403, 422 | [admin_user_list](api_specs/admin_user_list.md) |
+| PATCH | `/api/v1/admin/users/role` | 회원 권한 변경 | REQ-USER-005 | ADMIN | 200 | 400, 401, 403, 404, 422 | [admin_user_role](api_specs/admin_user_role.md) |
+
+### 14-2. 바뀐 기존 API
+
+| Method | Endpoint | Day05 (v1.0) | 현재 (v1.1) | 단계 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/v1/users` | 공개 | 변경 없음 (회원가입, 공개) | — |
+| GET | `/api/v1/users` | 공개 | **ADMIN 전용** (401·403 추가) | ⑥ |
+| GET | `/api/v1/users/{user_id}` | 공개 | **ADMIN 전용** | ④ |
+| PATCH | `/api/v1/users/{user_id}` | 공개 | **ADMIN 전용** | ④ |
+| DELETE | `/api/v1/users/{user_id}` | 공개, Soft Delete | **ADMIN 전용, 실제 삭제** | ②-0·④ |
+
+목록은 `id` 오름차순으로 정렬한다(④). 처리·응답 형식은 그대로다.
+
+### 14-3. 핵심 정책
+
+| 항목 | 정책 |
+| --- | --- |
+| 토큰 | PyJWT, HS256. access token 30분(응답 본문, `Authorization: Bearer`), refresh token 7일(HttpOnly 쿠키, `path=/api/v1/users`, DB 미저장). refresh 때 재발급하지 않음 |
+| 비밀키 | `JWT_SECRET_KEY`는 개발용 기본값이 있고 `.env`로 덮어쓴다. 배포 시 반드시 변경(README) |
+| 401·403 | 토큰 없음·만료·탈퇴 회원은 401 `인증 정보가 유효하지 않습니다.`, 권한 부족은 403 `권한이 없습니다.`. 권한은 요청마다 DB에서 읽는다 |
+| 권한 | 가입 시 `PENDING`(로그인은 허용). 관리자가 `STAFF`·`ADMIN`으로 승인. 첫 ADMIN은 SQL로 지정(README) |
+| 환자·진료기록·예측 권한 (⑤) | 환자 등록·진료기록 등록은 의료인(부서 `MEDICAL`인 STAFF, 또는 ADMIN). 나머지 8개는 STAFF·ADMIN. PENDING은 403 |
+| 진료기록 업로더 (⑤) | 임시 Form 필드 `uploader_id`를 없애고 로그인 사용자로 저장 |
+| 내 정보 수정 | 부서·휴대폰만. **STAFF가 부서를 실제로 바꾸면 `PENDING`으로 돌아가 재승인**(⑤ 결정 4-B). ADMIN·PENDING은 권한 유지 |
+| 비밀번호 변경 | 현재 비밀번호가 틀리면 400(401이면 프론트가 로그아웃시키므로). 현재와 같은 비밀번호도 허용 |
+| 탈퇴·삭제 (②-0) | `users` 행을 실제로 삭제한다. 업로드한 X-ray는 남기고 `uploader_id`만 NULL(마이그레이션 `7c3e1a9d5b20`). 삭제 후 같은 이메일·전화번호로 다시 가입할 수 있다 |
+| 관리자 권한 변경 | 본인 권한 변경은 400. 다른 ADMIN 강등·PENDING으로 변경 허용 |
+| 프론트 (⑥) | 임시 로그인(`USE_TEMP_USER`, `setTempUser`)을 제거하고 실제 로그인·refresh 흐름만 사용 |
+
+**설계 예외**: 공식 ERD는 `xray_images.uploader_id`가 NOT NULL이지만, REQ-USER-009(탈퇴 시 즉시 삭제)를 지키기 위해 NULL 허용으로 바꿨다. 과제 질의 게시판에 질문했다(답변 대기).
+
+### 14-4. 구성
+
+| 구성 | 파일 |
+| --- | --- |
+| 토큰 생성·검증, 비밀번호 해싱 | `app/core/security.py` |
+| 현재 사용자·권한 의존성 (`get_current_user`, `require_roles`, `require_admin`, `require_staff`, `require_medical_staff`) | `app/core/auth.py` |
+| 로그인·토큰·내 정보 API | `app/apis/auth.py`, `app/services/auth.py`, `app/services/me.py` |
+| 관리자 API | `app/apis/admin.py`, `app/services/admin.py` |
+| 프론트 | `static/app.js`(`checkAuth`·refresh), `static/apis.js`(401 → refresh 재시도), `static/pages.js` |
+
+### 14-5. 단계와 검증
+
+| 단계 | 내용 | 설계 문서 | 자동 테스트 | 수동 확인 |
+| --- | --- | --- | --- | --- |
+| ① | 로그인 + 토큰 + 현재 사용자 의존성 + `GET /users/me` | [01](stage5_auth/01_로그인_토큰_설계.md) | 50 | Swagger·curl·브라우저 PASS |
+| ② | 실제 삭제 전환(②-0), 내 정보 수정·비밀번호 변경·탈퇴 | [02](stage5_auth/02_내정보_탈퇴_설계.md) | 68 | PASS |
+| ③ | 로그아웃·refresh | [03](stage5_auth/03_로그아웃_refresh_설계.md) | 74 | curl·브라우저 PASS |
+| ④ | 관리자 회원 목록·권한 변경, 기존 `/users/{user_id}` 관리자 전용 | [04](stage5_auth/04_관리자_설계.md) | 97 | Swagger·브라우저 11개 PASS |
+| ⑤ | 환자·진료기록·AI 예측 권한, `uploader_id` 교체, 부서 변경 재승인 | [05](stage5_auth/05_환자_진료기록_권한_설계.md) | 109 | H-1~H-10 PASS |
+| ⑥ | 프론트 임시 로그인 제거, `GET /users` 관리자 전용, README 안내 | 없음 (이 절에 기록) | 110 | S-1~S-5 PASS |
+
+자동 테스트 수는 각 단계 종료 시점의 전체 테스트 수다(`uv run --no-sync python -B -m unittest discover -s tests -v`). 테스트는 모의 DB 세션을 쓰며 MySQL을 기동하지 않는다.
+
+**⑥ 기록 (설계 문서 생략, 2026-12-11 결정)**
+
+| # | 결정 | 내용 |
+| --- | --- | --- |
+| 1 | 임시 로그인 코드 삭제 | `static/app.js`의 안내 주석, `USE_TEMP_USER`, `setTempUser()`, `checkAuth()` 임시 블록 |
+| 2 | `GET /users` ADMIN 전용 | 프론트에서 부르는 곳이 `setTempUser`뿐이었고, 회원 개인정보 목록이라 공개할 이유가 없음. 화면의 회원 관리는 `GET /admin/users` 사용 |
+| 3 | `POST /users` 공개 유지 | 회원가입 |
+| 4 | 테스트 | `test_admin.py`의 `test_list_and_signup_stay_public`을 `test_list_is_admin_only`(401·403·200)와 `test_signup_stays_public`으로 나눔 |
+| 5 | README | `JWT_SECRET_KEY` 배포 시 변경 안내, "로컬에서 화면을 처음 쓰는 순서"와 권한별 기능 표 |
+| 7 | 문서 | `api_specs/user_list.md` 변경 안내. 5~8일차 공식 문서는 v1.1 변경 안내로 반영 |
+
+| ⑥ 수동 확인 | 결과 |
+| --- | --- |
+| S-1 로그아웃 상태 새로고침 | 임시 사용자 없이 로그인 전 화면 |
+| S-2 STAFF 로그인 → 환자 목록 | 정상 |
+| S-3 ADMIN 로그인 → 회원 관리 | 정상 |
+| S-4 `GET /api/v1/users` | 토큰 없이 401, ADMIN 200 |
+| S-5 회원가입 | 정상, 가입 직후 PENDING |
+
+### 14-6. 남은 제한사항
+
+- 로그아웃은 서버에서 토큰을 무효화하지 않는다(쿠키만 삭제, 이미 발급된 access token은 만료까지 유효).
+- 422 오류의 `loc`에서 `username`·`new_role` 값이 가려지는 동작, Swagger의 401·403 응답 문서화는 후속 후보다.
+- 화면 시각이 9시간 이르게 표시되는 문제(Day08 기록)는 그대로다.
