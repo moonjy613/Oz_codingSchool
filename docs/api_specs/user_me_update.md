@@ -1,5 +1,7 @@
 # 내 정보 수정 API 명세
 
+> **2026-12-11 변경 (Stage 5 ⑤, 팀장 MJY)**: 부서 값이 **실제로 바뀌면** STAFF는 권한이 `PENDING`으로 바뀌어 관리자 재승인이 필요하다. 응답은 그대로 200 `UserResponse`이며 `role`이 `PENDING`으로 온다. 같은 부서를 다시 보내거나 휴대폰만 바꾸면 권한은 그대로다. ADMIN은 부서를 바꿔도 ADMIN, PENDING은 그대로 PENDING. 프론트(`handleUpdateMe`)는 STAFF가 부서를 바꿀 때 확인창을 먼저 띄운다. 근거는 [Stage 5 설계 ⑤](../stage5_auth/05_환자_진료기록_권한_설계.md) §6-4.
+
 | 항목 | 내용 |
 | --- | --- |
 | 요구사항 | REQ-USER-007 로그인 회원 본인의 부서·휴대폰 부분 수정 |
