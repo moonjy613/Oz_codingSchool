@@ -1,5 +1,7 @@
 # 환자 정보 등록 API
 
+> **2026-12-11 변경 (Stage 5 ⑤, 팀장 MJY)**: 이 API는 **의료인 전용**이 됐다. 부서 `MEDICAL`인 STAFF와 ADMIN(부서 무관)만 호출할 수 있고, 그 외 STAFF·PENDING은 403. `Authorization: Bearer <access token>`이 필요하며, 토큰 없음·만료는 401 `인증 정보가 유효하지 않습니다.`, 권한이 없으면 403 `권한이 없습니다.`. 처리·응답은 같다. Swagger에서는 Authorize 후 호출한다. 근거는 [Stage 5 설계 ⑤](../stage5_auth/05_환자_진료기록_권한_설계.md) §5.
+
 ## 1. API 개요
 
 | 항목 | 내용 |

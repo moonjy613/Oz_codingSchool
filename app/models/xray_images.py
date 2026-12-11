@@ -32,10 +32,16 @@ class XrayImage(Base):
     )
 
     # Foreign Key - 이미지 업로더
-    uploader_id: Mapped[int] = mapped_column(
+    # Stage 5 ②-0: 회원이 삭제(탈퇴)되면 NULL로 바뀐다 (ON DELETE SET NULL, revision 7c3e1a9d5b20)
+    # 공식 ERD는 NOT NULL이지만 REQ-USER-009(탈퇴 시 즉시 삭제)와 환자 자료 보존을 위해 바꾼 설계 예외
+    uploader_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("users.id"),
-        nullable=False
+        ForeignKey(
+            "users.id",
+            ondelete="SET NULL",
+            name="fk_xray_images_uploader_id_users"
+        ),
+        nullable=True
     )
 
     # X-ray 이미지 URL

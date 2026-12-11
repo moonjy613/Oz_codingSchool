@@ -12,7 +12,7 @@ const pages = {
         const actions = document.getElementById('home-actions');
         if (!state.user) {
             actions.innerHTML = '<button onclick="navigate(\'/login\')">로그인하여 시작하기</button>';
-        } else if (state.user.role === 'pending') {
+        } else if (state.user.role === 'PENDING') {
             actions.innerHTML = '<p>관리자의 승인을 기다리는 중입니다.</p>';
         } else {
             actions.innerHTML = '<button onclick="navigate(\'/patients\')">환자 목록 보기</button>';
@@ -199,7 +199,8 @@ const pages = {
         document.getElementById('me-email').innerText = state.user.email;
         document.getElementById('me-name-display').innerText = state.user.name;
         document.getElementById('me-department-display').innerText = state.user.department;
-        document.getElementById('me-gender-display').innerText = state.user.gender === 'male' ? '남성' : '여성';
+        // Stage 5 ②: 서버 성별 값은 M/F
+        document.getElementById('me-gender-display').innerText = state.user.gender === 'M' ? '남성' : '여성';
         document.getElementById('me-phone-display').innerText = utils.formatPhoneNumber(state.user.phone_number);
         document.getElementById('me-role-display').innerText = state.user.role;
 
@@ -245,9 +246,9 @@ const pages = {
                 <td>${utils.formatPhoneNumber(u.phone_number)}</td>
                 <td>
                     <select onchange="pages.handleRoleUpdate(${u.id}, this.value)" ${u.id === state.user.id ? 'disabled' : ''}>
-                        <option value="pending" ${u.role === 'pending' ? 'selected' : ''}>승인대기</option>
-                        <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>일반회원</option>
-                        <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>관리자</option>
+                        <option value="PENDING" ${u.role === 'PENDING' ? 'selected' : ''}>승인대기</option>
+                        <option value="STAFF" ${u.role === 'STAFF' ? 'selected' : ''}>일반회원</option>
+                        <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>관리자</option>
                     </select>
                 </td>
                 <td>${u.is_active ? '<span class="status-badge success">활성</span>' : '<span class="status-badge error">비활성</span>'}</td>
@@ -291,6 +292,13 @@ const pages = {
             phone_number: document.getElementById('update-me-phone').value.replace(/[^\d]/g, '')
         };
 
+        // Stage 5 ⑤ 결정 4(B): STAFF가 부서를 바꾸면 서버가 PENDING으로 되돌린다 → 먼저 확인
+        // (ADMIN은 권한 유지, PENDING은 이미 승인 대기라 확인창을 띄우지 않는다)
+        const departmentChanged = data.department !== state.user.department;
+        if (departmentChanged && state.user.role === 'STAFF') {
+            if (!confirm('부서를 바꾸면 관리자 재승인이 필요합니다.\n승인 전까지 환자·진료기록 기능을 쓸 수 없습니다. 계속하시겠습니까?')) return;
+        }
+
         try {
             await apis.updateMe(data);
             utils.showAlert('회원 정보가 수정되었습니다.', 'success');
@@ -315,10 +323,9 @@ const pages = {
             utils.showAlert('비밀번호가 변경되었습니다.', 'success');
             e.target.reset();
         } catch (err) {
+            // Stage 5 ②: 400(현재 비밀번호 불일치)은 서버 메시지를 그대로 표시한다
             let msg = err.message;
-            if (err.status === 400) {
-                msg = '비밀번호는 "대소문자, 특수문자, 숫자를 각 1개씩 포함한 8자리 이상이어야 합니다."';
-            } else if (err.status === 500) {
+            if (err.status === 500) {
                 msg = '잠시 후 다시시도해주세요.';
             }
             utils.showAlert(msg, 'error', '비밀번호 변경 실패');
@@ -415,9 +422,7 @@ const pages = {
         formData.append('chart_number', document.getElementById('chart_number').value);
         formData.append('symptoms', document.getElementById('symptoms').value);
         formData.append('xray_image', document.getElementById('xray_image').files[0]);
-        // [KJH] 우리 API는 uploader_id(form)가 필수입니다(없으면 422).
-        //       로그인 전 임시로 state.user.id(app.js의 임시 사용자)를 보냅니다. TODO(Stage5 로그인): 토큰 사용자로 교체
-        formData.append('uploader_id', state.user.id);
+        // Stage 5 ⑤: uploader_id는 보내지 않는다. 서버가 로그인한 사용자(토큰)로 저장한다
 
         try {
             await apis.createMedicalRecord(formData);

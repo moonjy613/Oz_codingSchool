@@ -68,10 +68,12 @@ async def get_user_by_id(db: AsyncSession, user_id: int) -> User | None:
     return result.scalar_one_or_none()
 
 
-# ----- 삭제 (담당: 지혜) : Soft Delete -----
-async def deactivate_user(db: AsyncSession, user: User) -> None:
-    user.is_active = False  # 행은 지우지 않고 "탈퇴" 표시만 한다
-    await db.flush()        # DB에 변경 내용을 보낸다 (commit은 Service가 한다)
+# ----- 삭제 (담당: 지혜) -----
+# Stage 5 ②-0 (MJY): Soft Delete(is_active=False)에서 실제 삭제로 변경 (REQ-USER-009)
+# 이 회원이 올린 xray_images.uploader_id는 DB가 NULL로 바꾼다 (ON DELETE SET NULL)
+async def delete_user(db: AsyncSession, user: User) -> None:
+    await db.delete(user)  # users 행을 지운다
+    await db.flush()       # DB에 변경 내용을 보낸다 (commit은 Service가 한다)
 
 
 # 활성 회원 목록 조회
@@ -97,6 +99,9 @@ async def get_users(
     # 부서 필터
     if department is not None:
         stmt = stmt.where(User.department == department)
+
+    # Stage 5 ④ (MJY): id 오름차순 고정 (관리자 화면에서 권한 변경 후 다시 불러와도 순서 유지)
+    stmt = stmt.order_by(User.id)
 
     result = await db.execute(stmt)
 

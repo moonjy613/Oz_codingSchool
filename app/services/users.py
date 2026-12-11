@@ -157,14 +157,15 @@ async def create_user(
     return user
 
 
-# ----- 삭제 (담당: 지혜) : Soft Delete -----
+# ----- 삭제 (담당: 지혜) -----
+# Stage 5 ②-0 (MJY): Soft Delete에서 실제 삭제로 변경. 탈퇴한 이메일·전화번호로 재가입 가능
 async def delete_user(db: AsyncSession, user_id: int) -> None:
     try:
         user = await user_repository.get_user_by_id(db, user_id)
         if user is None or not user.is_active:
-            raise UserNotFoundError  # 없는 회원 + 이미 탈퇴한 회원 → 404
+            raise UserNotFoundError  # 없는 회원 + 예전에 Soft Delete된 회원 → 404
 
-        await user_repository.deactivate_user(db, user)
+        await user_repository.delete_user(db, user)
         await db.commit()
     except SQLAlchemyError:
         await db.rollback()  # 조회·변경 중 DB 오류가 나면 되돌린다
